@@ -37,6 +37,15 @@ Added weapon definitions/state, rifle/pistol handling, hitscan and muzzle-obstru
 - Desktop regression: **24/24 gameplay and 15/15 UI checks passed** at 1280×720 after adding touch support.
 - Checks use synthetic PointerEvents and the deterministic frame harness. Physical phone multitouch capture, Safari/Chrome browser behavior, thermal/battery behavior, and sustained mobile FPS have not been measured.
 
+## GitHub automatic deployment verification
+
+- Created and pushed the dedicated private repository `mykelbarua/shadow-strike-black-dawn`, preserving game-only implementation, test, configuration, and documentation commits.
+- Connected the existing Vercel project `shadow-strike-black-dawn` to that repository with production branch `main` on the Hobby plan.
+- A push of commit `5ea389ef4d27b13c551f7f55d722dbf8c7f5a3f4` automatically created Vercel deployment `dpl_HAnM26vRiqPndDDBSsViWwQ38URQ`, reported `source: git`, `target: production`, and `READY`. No manual CLI deployment was used for this update.
+- Verified the unchanged public URL `https://shadow-strike-black-dawn.vercel.app/` serves the mobile JS/CSS bundles with HTTP 200.
+- At 390×844, a simulated touch deployment entered `playing` with `touchMode: true`, exposing movement joystick, look surface, fire, aim, reload, jump, crouch, sprint, rifle/pistol selection, view, shoulder, and mode controls. Zero captured errors and warnings.
+- Physical iOS/Android device performance remains unmeasured; browser checks use simulated touch events and viewport sizes.
+
 ## Limits of this validation
 
 The available in-app browser reported `document.hidden === true` and delivered no requestAnimationFrame callbacks even after its pane was shown. Standard automation click actions consequently timed out while waiting for stable animation frames. DOM-node interaction and page-side button activation worked. Native pointer lock was unavailable, and the implemented fallback activated.
