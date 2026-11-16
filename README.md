@@ -121,6 +121,30 @@ See [VALIDATION.md](VALIDATION.md) for actual checks, results, and environment l
 
 `npm run build` creates `dist/`. Upload **the contents of `dist`** to an ordinary static host (GitHub Pages, Cloudflare Pages, Netlify, Vercel, itch.io HTML5, or another static server). `vite.config.js` uses `base: './'`; JS/CSS/favicon paths are relative, supporting subdirectories. The game uses internal state rather than URL routes, so no SPA routing fallback is required. Serve with HTTP(S), including locally through Vite preview.
 
+## GitHub and automatic Vercel deployments
+
+The dedicated private repository is [mykelbarua/shadow-strike-black-dawn](https://github.com/mykelbarua/shadow-strike-black-dawn). Its `main` branch is connected to the existing Vercel project. Pushes to `main` trigger production builds at **https://shadow-strike-black-dawn.vercel.app/**. Vercel uses `npm run build` and publishes `dist/` on the Hobby plan.
+
+For the simplest ongoing workflow, clone the dedicated repository into a separate folder, make changes there, then commit and push:
+
+```sh
+git clone https://github.com/mykelbarua/shadow-strike-black-dawn.git
+cd shadow-strike-black-dawn
+npm install
+# Make and test changes, then:
+git add <changed-files>
+git commit -m "Describe the completed change"
+git push origin main
+```
+
+This original workspace belongs to a larger parent repository. Its parent `origin` is unrelated to the dedicated deployment repository. To publish changes from this workspace, first commit only this game's changed files on the task branch, then run from the parent repository root:
+
+```sh
+git subtree push --prefix="SHADOW STRIKE BLACK DAWN" https://github.com/mykelbarua/shadow-strike-black-dawn.git main
+```
+
+Do not push the parent repository's unrelated projects to the dedicated game repository. `.vercel/`, dependencies, build output, and environment files are ignored.
+
 ## Known limitations and later phases
 
 - No campaign missions, boat arrival cinematic, Maya rescue, dialogue/radio voice acting, story documents/codex, branching decision, or endings yet. The brief establishes the original setting only.
