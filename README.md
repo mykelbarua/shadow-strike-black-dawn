@@ -6,7 +6,7 @@ An original single-player tactical action prototype set on the coast of Vardona.
 
 ## Run locally
 
-Requires Node.js 20.19+ or 22.12+ and a current desktop browser with WebGL 2 and hardware acceleration. Development was validated with Node.js 26.13.0.
+Requires Node.js 20.19+ or 22.12+ to build, and a current desktop or mobile browser with WebGL 2 and hardware acceleration. Development was validated with Node.js 26.13.0.
 
 ```sh
 npm install
@@ -50,6 +50,20 @@ Click **Deploy to Checkpoint** to begin. Neutralize all six guards, follow the r
 
 Click Resume to resume a paused operation. Restart checkpoint resets player, enemies, ammunition, and encounter statistics. Losing browser focus pauses gameplay. If mouse capture is unavailable, the game falls back to cursor movement over the canvas; this fallback has a limited range compared with pointer lock. Normal desktop Chrome/Edge/Firefox is recommended for full mouse-look testing.
 
+## Mobile controls
+
+Touch controls appear automatically on phones/tablets or after touch interaction. Landscape is recommended; portrait is also supported.
+
+- Drag the **left stick** to move. Small deflections walk more slowly.
+- Drag the **right side** to look. Hold **FIRE** to shoot; drag the fire button while holding to turn and shoot together.
+- Tap **AIM** or **SPRINT** to toggle. Firing cancels touch sprint; aiming and sprinting are mutually exclusive.
+- Tap **CROUCH**, **JUMP**, **RELOAD**, **RIFLE**, or **PISTOL** for their actions.
+- **VIEW**, **SHOULDER**, and **MODE** change aim view, camera shoulder, and fire mode.
+- Tap **Ⅱ** to pause. Tap **EXTRACT** when it appears at the cleared north gate.
+- Adjust **Touch sensitivity** separately in Settings. New touch devices default to **Low** graphics unless a saved preset exists.
+
+Touch movement, look, and firing support multiple simultaneous fingers. Pause, focus loss, rotation/resize, and restart clear held input. Mobile browser scrolling is disabled on gameplay surfaces while menu/settings content can scroll. Real device performance varies; physical iOS/Android playtesting is still recommended.
+
 ## Implemented
 
 - Locally bundled Three.js, Vite, HTML/CSS, and JavaScript ES modules.
@@ -71,7 +85,7 @@ Click Resume to resume a paused operation. Restart checkpoint resets player, ene
 src/
   main.js                     Bootstrap, startup fallback, diagnostics
   core/                       Game orchestration and validated settings
-  input/                      Keyboard, mouse, pointer lock, focus handling
+  input/                      Keyboard, mouse, multitouch, pointer lock, focus handling
   player/                     Movement, health/armor, camera
   combat/                     Weapon handling and hitscan
   ai/                         Guard behavior and grid navigation
@@ -80,7 +94,8 @@ src/
   audio/                      Original Web Audio synthesis
   ui/                         Menus, modal settings, HUD, results
   data/                       Weapon definitions and ammunition state
-  style.css                   Responsive interface
+  style.css                   Desktop interface
+  mobile.css                  Touch controls and phone layouts
 public/
   favicon.svg                 Original insignia
   assets/README.md            Asset policy and replacement points
@@ -100,7 +115,7 @@ npm run build
 npm run preview
 ```
 
-See [VALIDATION.md](VALIDATION.md) for actual checks, results, and environment limitations. To rerun the browser checks during development, open `/tests/browser.html` and evaluate `runIntegration()` or `runUiIntegration()` in browser developer tools. The harness advances normal game updates deterministically because some embedded browser hosts suspend animation frames while hidden. The combat fixtures intentionally isolate behavior; they are not an end-to-end human playthrough or a performance benchmark.
+See [VALIDATION.md](VALIDATION.md) for actual checks, results, and environment limitations. To rerun the browser checks during development, open `/tests/browser.html` and evaluate `runIntegration()`, `runMobileIntegration()`, or `runUiIntegration()` in browser developer tools. The harness advances normal game updates deterministically because some embedded browser hosts suspend animation frames while hidden. The combat fixtures intentionally isolate behavior; they are not an end-to-end human playthrough or a performance benchmark.
 
 ## Static hosting
 
@@ -116,5 +131,5 @@ See [VALIDATION.md](VALIDATION.md) for actual checks, results, and environment l
 - Near-future night aesthetic is stylized procedural geometry. Puddles/water approximate reflective surfaces; no ray tracing, true planar reflections, bloom, or post-processing pipeline.
 - Graphics presets are real; independent texture/effects/shadow/AA controls and frame-rate cap are future work. Browser/device pixel ratio affects final resolution.
 - Only settings persist. Campaign checkpoints, Continue, mission selection/replay, save import/export, and progress reset arrive with campaign work. They are not shown as inactive menu buttons.
-- Mouse/keyboard only. No touch, gamepad, key rebinding, subtitle configuration, or separate dialogue volume yet.
+- Desktop mouse/keyboard and mobile touch are supported. No gamepad, key rebinding, subtitle configuration, or separate dialogue volume yet.
 - 60 FPS Medium / 30 FPS Low are targets, not verified hardware claims. The embedded test browser reported a hidden document and suppressed animation frames. Native pointer lock, subjective visual/audio quality, sustained FPS, and a natural human combat playthrough still need testing in a foreground desktop browser.

@@ -28,6 +28,15 @@ Added weapon definitions/state, rifle/pistol handling, hitscan and muzzle-obstru
 - Runtime source scan: no remote runtime imports, CDN requests, external fonts, TODO, or FIXME markers. SVG namespace URL is metadata, not a network dependency. Recorded production requests are local only.
 - Restart resource allocation check passed across ten restarts. The title scene used approximately 308 draw calls and 14.8K triangles after merging, compared with 399 calls before. These counts are observations, not FPS benchmarks.
 
+## Mobile support update
+
+- Added multitouch joystick/look/fire controls, action buttons for all gameplay actions including extraction, touch sensitivity, safe-area layouts, and Low graphics defaults for new touch devices.
+- `npm test`: **15/15 passed**, including joystick dead zone/magnitude/clamping, analog movement speed, and touch sensitivity validation.
+- Browser mobile integration: **43/43 passed at each of 390×844, 844×390, and 320×568**. Pointer-event handlers cover simultaneous move/look/fire, cancellation, aim/view toggles, quick pistol taps, reload, crouch, jump, sprint, pause/reset, extraction, target bounds, and hit testing.
+- Browser UI integration: **15/15 passed** at 844×390 and 320×568.
+- Desktop regression: **24/24 gameplay and 15/15 UI checks passed** at 1280×720 after adding touch support.
+- Checks use synthetic PointerEvents and the deterministic frame harness. Physical phone multitouch capture, Safari/Chrome browser behavior, thermal/battery behavior, and sustained mobile FPS have not been measured.
+
 ## Limits of this validation
 
 The available in-app browser reported `document.hidden === true` and delivered no requestAnimationFrame callbacks even after its pane was shown. Standard automation click actions consequently timed out while waiting for stable animation frames. DOM-node interaction and page-side button activation worked. Native pointer lock was unavailable, and the implemented fallback activated.
