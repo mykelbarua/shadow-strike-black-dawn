@@ -27,9 +27,10 @@ export class WeaponManager {
     if (input.consume('KeyR') && state.reload()) audio.reload();
     if (input.consume('KeyB')) { state.cycleMode(); ui.showToast(`${state.definition.short} / ${state.mode}`, 1.4); }
     player.reloading = state.reloading;
-    const pressed = input.fire && !this.held;
+    const queuedPress = input.consume('Fire');
+    const pressed = queuedPress || input.fire && !this.held;
     if (state.mode === 'BURST' && pressed && !state.reloading && state.ammo > 0) state.burst = 3;
-    const trigger = state.mode === 'AUTO' ? input.fire : state.mode === 'BURST' ? state.burst > 0 : pressed;
+    const trigger = state.mode === 'AUTO' ? input.fire || queuedPress : state.mode === 'BURST' ? state.burst > 0 : pressed;
     this.emptyTimer = Math.max(0, this.emptyTimer - dt);
     if (trigger && !player.sprinting) {
       if (state.fire()) { this.shoot(); if (state.burst > 0) state.burst--; }

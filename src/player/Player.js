@@ -28,14 +28,14 @@ export class Player {
     if (wantsCrouch) this.crouched = true;
     else if (!this.level.colliders.some(box => overlaps(this.position, 0.32, 1.78, box))) this.crouched = false;
     this.aiming = input.aim;
-    const forward = (input.down('KeyW') ? 1 : 0) - (input.down('KeyS') ? 1 : 0);
-    const side = (input.down('KeyD') ? 1 : 0) - (input.down('KeyA') ? 1 : 0);
+    const forward = (input.down('KeyW') ? 1 : 0) - (input.down('KeyS') ? 1 : 0) + (input.moveY || 0);
+    const side = (input.down('KeyD') ? 1 : 0) - (input.down('KeyA') ? 1 : 0) + (input.moveX || 0);
     const moving = forward !== 0 || side !== 0;
     this.sprinting = moving && input.down('ShiftLeft') && !this.aiming && !this.crouched && this.stamina > 1;
     let speed = this.sprinting ? 6.4 : this.crouched ? 1.7 : this.aiming ? 2.0 : 3.7;
     this.stamina = THREE.MathUtils.clamp(this.stamina + dt * (this.sprinting ? -18 : 13), 0, 100);
     if (this.stamina < 1) this.sprinting = false;
-    const normal = moving ? Math.hypot(forward, side) : 1;
+    const normal = Math.max(1, Math.hypot(forward, side));
     const sin = Math.sin(camera.yaw), cos = Math.cos(camera.yaw);
     const targetX = (side * cos - forward * sin) / normal * speed;
     const targetZ = (-forward * cos - side * sin) / normal * speed;

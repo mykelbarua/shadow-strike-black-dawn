@@ -39,6 +39,9 @@ export class UIManager {
     this.screens = [...root.querySelectorAll('[data-screen]')];
     this.backdrop = root.querySelector('.modal-backdrop'); this.modalBody = root.querySelector('.modal-body');
     this.toastElement = root.querySelector('.toast');
+    root.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch') callbacks.onTouch?.();
+    });
     root.addEventListener('click', event => {
       const button = event.target.closest('[data-action]');
       if (!button) return;
@@ -85,11 +88,11 @@ export class UIManager {
     this.modal = type; this.previousFocus = document.activeElement; this.backdrop.hidden = false;
     this.root.querySelector('#modal-title').textContent = type === 'manual' ? 'FIELD MANUAL' : 'SETTINGS';
     if (type === 'manual') {
-      this.modalBody.innerHTML = `<p class="manual-intro">Neutralize six Dominion guards, then reach the illuminated north gate and press E to extract. Cover blocks bullets and enemy sight. Move quietly to delay detection.</p><div class="controls-grid">${controls.map(([key, label]) => `<div><kbd>${key}</kbd><span>${label}</span></div>`).join('')}</div><p class="manual-note">Desktop mouse and keyboard required. Click Deploy to capture the mouse. If capture is unavailable, move the cursor over the scene to look. Esc releases the mouse and pauses. Phase 1–2 includes a combat encounter; campaign missions follow in later phases.</p>`;
+      this.modalBody.innerHTML = `<p class="manual-intro">Neutralize six Dominion guards, then reach the illuminated north gate and press E or tap EXTRACT to leave. Cover blocks bullets and enemy sight. Move quietly to delay detection.</p><div class="controls-grid">${controls.map(([key, label]) => `<div><kbd>${key}</kbd><span>${label}</span></div>`).join('')}</div><p class="manual-note">On mobile: use the left stick to move and drag the right side to look. Hold FIRE (drag it to aim while firing), tap AIM or SPRINT to toggle, and use RELOAD, JUMP, CROUCH, RIFLE, PISTOL and EXTRACT. Landscape is recommended. On desktop: click Deploy to capture the mouse. If capture is unavailable, move the cursor over the scene to look. Esc releases the mouse and pauses. Phase 1–2 includes a combat encounter; campaign missions follow in later phases.</p>`;
     } else {
       const range = (key, label, min, max, step) => `<label class="setting-row"><span>${label}<output data-output="${key}"></output></span><input aria-label="${label}" type="range" data-setting="${key}" min="${min}" max="${max}" step="${step}"></label>`;
       const checkbox = (key, label) => `<label class="setting-check"><span>${label}</span><input type="checkbox" data-setting="${key}"></label>`;
-      this.modalBody.innerHTML = `<div class="settings-section">RENDERING & CONTROLS</div><label class="setting-row"><span>Graphics preset</span><select aria-label="Graphics preset" data-setting="quality"><option value="low">Low — performance</option><option value="medium">Medium — balanced</option><option value="high">High — detail</option></select></label>${range('sensitivity', 'Mouse sensitivity', 0.2, 3, 0.1)}${range('fov', 'Field of view', 50, 90, 1)}${checkbox('invertY', 'Invert vertical look')}${checkbox('reducedMotion', 'Reduced camera motion')}${checkbox('showFps', 'Performance readout')}<div class="settings-section">AUDIO</div>${range('master', 'Master volume', 0, 1, 0.05)}${range('music', 'Atmosphere volume', 0, 1, 0.05)}${range('effects', 'Effects volume', 0, 1, 0.05)}${checkbox('mute', 'Mute all audio')}<p class="manual-note">Presets adjust resolution, shadows, draw distance, and rain density. Audio begins after deployment. All sound is synthesized locally.</p>`;
+      this.modalBody.innerHTML = `<div class="settings-section">RENDERING & CONTROLS</div><label class="setting-row"><span>Graphics preset</span><select aria-label="Graphics preset" data-setting="quality"><option value="low">Low — performance</option><option value="medium">Medium — balanced</option><option value="high">High — detail</option></select></label>${range('sensitivity', 'Mouse sensitivity', 0.2, 3, 0.1)}${range('touchSensitivity', 'Touch sensitivity', 0.2, 3, 0.1)}${range('fov', 'Field of view', 50, 90, 1)}${checkbox('invertY', 'Invert vertical look')}${checkbox('reducedMotion', 'Reduced camera motion')}${checkbox('showFps', 'Performance readout')}<div class="settings-section">AUDIO</div>${range('master', 'Master volume', 0, 1, 0.05)}${range('music', 'Atmosphere volume', 0, 1, 0.05)}${range('effects', 'Effects volume', 0, 1, 0.05)}${checkbox('mute', 'Mute all audio')}<p class="manual-note">Presets adjust resolution, shadows, draw distance, and rain density. Audio begins after deployment. All sound is synthesized locally.</p>`;
       this.setSettings(this.settings);
     }
     this.backdrop.querySelector('.close-modal').focus();
@@ -101,7 +104,7 @@ export class UIManager {
       const key = input.dataset.setting;
       if (input.type === 'checkbox') input.checked = settings[key]; else input.value = settings[key];
       const output = this.modalBody.querySelector(`[data-output="${key}"]`);
-      if (output) output.textContent = key === 'fov' ? `${settings[key]}°` : key === 'sensitivity' ? `${settings[key].toFixed(1)}×` : `${Math.round(settings[key] * 100)}%`;
+      if (output) output.textContent = key === 'fov' ? `${settings[key]}°` : key === 'sensitivity' || key === 'touchSensitivity' ? `${settings[key].toFixed(1)}×` : `${Math.round(settings[key] * 100)}%`;
     });
   }
   formatTime(seconds) { return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`; }

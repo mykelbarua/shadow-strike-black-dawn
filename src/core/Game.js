@@ -4,6 +4,7 @@ import { EffectsManager } from '../rendering/EffectsManager.js';
 import { Level } from '../world/Level.js';
 import { traceWorld } from '../world/Collision.js';
 import { InputManager } from '../input/InputManager.js';
+import { TouchControls } from '../input/TouchControls.js';
 import { Player } from '../player/Player.js';
 import { PlayerCamera } from '../player/PlayerCamera.js';
 import { SettingsManager } from './SettingsManager.js';
@@ -15,10 +16,10 @@ import { Enemy } from '../ai/Enemy.js';
 
 export class Game {
   constructor(canvas, root) {
-    this.settings = new SettingsManager();
+    this.input = new InputManager(canvas);
+    this.settings = new SettingsManager(this.input.touchMode);
     this.view = new Renderer(canvas, this.settings.value);
     this.level = new Level(this.view.scene);
-    this.input = new InputManager(canvas);
     this.player = new Player(this.view.scene, this.level);
     this.camera = new PlayerCamera(this.view.camera, this.level);
     this.audio = new AudioManager(this.settings.value);
@@ -34,7 +35,10 @@ export class Game {
       onStart: () => this.start(), onResume: () => this.resume(),
       onRestart: () => this.start(), onMenu: () => this.menu(),
       onPause: () => this.pause(), onSettings: patch => this.applySettings(patch),
+      onTouch: () => this.input.setTouchMode(true),
     }, this.settings.value);
+    this.touch = new TouchControls(root, this.input, this.settings.value);
+    this.input.onTouchMode = enabled => this.touch.setEnabled(enabled);
     this.input.onUnlock = () => this.pause();
     this.input.onBlur = () => this.pause();
     this.input.onFallback = () => this.ui.showToast('Mouse capture unavailable. Move the cursor over the scene to look; Esc pauses.', 6);
@@ -48,6 +52,7 @@ export class Game {
   applySettings(patch) {
     const settings = this.settings.update(patch);
     this.view.applySettings(settings); this.audio.applySettings(settings); this.ui.setSettings(settings);
+    this.touch.settings = settings;
     if (!this.settings.storageAvailable) this.ui.showToast('Browser storage is unavailable. Settings apply for this session.');
   }
   start() {
@@ -148,11 +153,11 @@ export class Game {
       alert: this.enemies.reduce((max, enemy) => enemy.health > 0 ? Math.max(max, enemy.detection) : max, 0),
       compass: ((this.camera.yaw * -180 / Math.PI) % 360 + 360) % 360,
       elapsed: this.elapsed, shots: this.weapons.shots, accuracy: this.weapons.accuracy,
-      interaction: this.weapons.kills === this.enemies.length && this.nearExit ? '[ E ] SECURE GATE & EXTRACT' : '',
+      interaction: this.weapons.kills === this.enemies.length && this.nearExit ? (this.input.touchMode ? 'TAP EXTRACT TO SECURE GATE' : '[ E ] SECURE GATE & EXTRACT') : '',
       fps: this.fps, drawCalls: this.view.renderer.info.render.calls,
       triangles: this.view.renderer.info.render.triangles, particles: this.effects.active, pointerLocked: this.input.locked,
     });
-    this.ui.update(this.hud); this.input.endFrame(); this.view.render();
+    this.ui.update(this.hud); this.touch.update(this.hud); this.input.endFrame(); this.view.render();
     this.frame = requestAnimationFrame(this.tick);
   }
   get nearExit() { return Math.hypot(this.player.position.x - this.level.exit.x, this.player.position.z - this.level.exit.z) < 3.4; }
@@ -171,12 +176,13 @@ export class Game {
       renderer: { calls: this.view.renderer.info.render.calls, triangles: this.view.renderer.info.render.triangles,
         geometries: this.view.renderer.info.memory.geometries, textures: this.view.renderer.info.memory.textures, particles: this.effects.active },
       audio: { available: this.audio.available, active: this.audio.active, nodes: this.audio.nodes.size },
+      touchMode: this.input.touchMode,
       pointerLocked: this.input.locked, fallbackLook: this.input.fallback,
     };
   }
   dispose() {
     cancelAnimationFrame(this.frame);
-    this.input.dispose(); this.ui.dispose(); this.enemies.forEach(enemy => enemy.dispose());
+    this.touch.dispose(); this.input.dispose(); this.ui.dispose(); this.enemies.forEach(enemy => enemy.dispose());
     this.effects.dispose(); this.audio.dispose(); this.player.dispose(); this.level.dispose(); this.view.dispose();
   }
 }

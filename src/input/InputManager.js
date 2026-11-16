@@ -5,8 +5,13 @@ export class InputManager {
     this.pressed = new Set();
     this.mouseX = 0;
     this.mouseY = 0;
-    this.fire = false;
-    this.aim = false;
+    this.mouseFire = false;
+    this.mouseAim = false;
+    this.touchFire = false;
+    this.touchAim = false;
+    this.touchSprint = false;
+    this.moveX = 0; this.moveY = 0;
+    this.touchMode = Boolean(window.matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 && window.innerWidth < 1100);
     this.wheel = 0;
     this.active = false;
     this.lockRequested = false;
@@ -29,15 +34,19 @@ export class InputManager {
         this.lastMouse = { x: event.clientX, y: event.clientY };
       }
     }, options);
+    canvas.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch') this.setTouchMode(true);
+      else if (event.pointerType === 'mouse' && this.touchMode) this.setTouchMode(false);
+    }, options);
     canvas.addEventListener('mousedown', event => {
-      if (!this.active) return;
-      if (event.button === 0) this.fire = true;
-      if (event.button === 2) this.aim = true;
+      if (!this.active || event.sourceCapabilities?.firesTouchEvents || this.touchMode) return;
+      if (event.button === 0) { this.mouseFire = true; this.pressed.add('Fire'); }
+      if (event.button === 2) this.mouseAim = true;
       if (!this.locked && !this.lockRequested && !this.fallback) this.lock();
     }, options);
     window.addEventListener('mouseup', event => {
-      if (event.button === 0) this.fire = false;
-      if (event.button === 2) this.aim = false;
+      if (event.button === 0) this.mouseFire = false;
+      if (event.button === 2) this.mouseAim = false;
     }, options);
     canvas.addEventListener('contextmenu', event => event.preventDefault(), options);
     canvas.addEventListener('wheel', event => {
@@ -45,7 +54,7 @@ export class InputManager {
     }, { ...options, passive: false });
     document.addEventListener('pointerlockchange', () => {
       this.lockRequested = false;
-      if (!this.locked && this.active && !this.fallback) this.onUnlock?.();
+      if (!this.locked && this.active && !this.fallback && !this.touchMode) this.onUnlock?.();
     }, options);
     document.addEventListener('pointerlockerror', () => this.useFallback(), options);
     window.addEventListener('blur', () => { this.reset(); this.onBlur?.(); }, options);
@@ -53,10 +62,21 @@ export class InputManager {
       if (document.hidden) { this.reset(); this.onBlur?.(); }
     }, options);
   }
+  get fire() { return this.mouseFire || this.touchFire; }
+  set fire(value) { this.mouseFire = value; }
+  get aim() { return this.mouseAim || this.touchAim; }
+  set aim(value) { this.mouseAim = value; }
   get locked() { return document.pointerLockElement === this.canvas; }
-  down(code) { return this.keys.has(code); }
+  setTouchMode(enabled) {
+    if (enabled === this.touchMode) return;
+    this.reset(); this.touchMode = enabled;
+    if (enabled) this.unlock();
+    this.onTouchMode?.(enabled);
+  }
+  down(code) { return this.keys.has(code) || code === 'ShiftLeft' && this.touchSprint; }
   consume(code) { const result = this.pressed.has(code); this.pressed.delete(code); return result; }
   lock() {
+    if (this.touchMode) return;
     this.canvas.focus();
     if (!this.canvas.requestPointerLock) { this.useFallback(); return; }
     this.lockRequested = true;
@@ -71,7 +91,11 @@ export class InputManager {
     this.onFallback?.();
   }
   unlock() { if (this.locked) document.exitPointerLock(); }
-  reset() { this.keys.clear(); this.pressed.clear(); this.fire = false; this.aim = false; this.mouseX = this.mouseY = this.wheel = 0; this.lastMouse = null; }
+  reset() {
+    this.keys.clear(); this.pressed.clear(); this.mouseFire = this.mouseAim = this.touchFire = this.touchAim = this.touchSprint = false;
+    this.moveX = this.moveY = this.mouseX = this.mouseY = this.wheel = 0; this.lastMouse = null;
+    this.onReset?.();
+  }
   endFrame() { this.pressed.clear(); this.mouseX = this.mouseY = this.wheel = 0; }
   dispose() { this.abort.abort(); this.unlock(); }
 }
