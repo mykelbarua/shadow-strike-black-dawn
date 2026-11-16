@@ -1,4 +1,5 @@
 import '../src/style.css';
+import '../src/mobile.css';
 import { Game } from '../src/core/Game.js';
 
 const errors = [];
@@ -44,6 +45,64 @@ window.runUiIntegration = () => {
   check('pause menu visible', !game.ui.root.querySelector('[data-screen="paused"]').hidden);
   game.applySettings(original); game.menu(); window.advanceFrames(1);
   check('UI checks captured no errors', errors.length === 0, errors.join('\n'));
+  return results;
+};
+
+window.runMobileIntegration = () => {
+  const results = [];
+  const check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
+  const originalRender = game.view.render.bind(game.view); game.view.render = () => {};
+  game.input.setTouchMode(true); game.touch.setEnabled(true); game.start(); window.advanceFrames(1);
+  const el = selector => game.touch.element.querySelector(selector);
+  const pointer = (selector, type, id, x = 0, y = 0) => {
+    const target = el(selector), rect = target.getBoundingClientRect();
+    target.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: rect.x + rect.width / 2 + x, clientY: rect.y + rect.height / 2 + y, bubbles: true, cancelable: true }));
+  };
+  const tap = selector => { pointer(selector, 'pointerdown', 9); pointer(selector, 'pointerup', 9); window.advanceFrames(1); };
+  check('touch deployment skips mouse capture', game.input.touchMode && !game.input.lockRequested);
+  const startZ = game.player.position.z;
+  pointer('[data-touch="move"]', 'pointerdown', 1, 0, -40);
+  pointer('[data-touch="look"]', 'pointerdown', 2);
+  pointer('[data-touch="look"]', 'pointermove', 2, 20, -8);
+  pointer('[data-touch="fire"]', 'pointerdown', 3);
+  window.advanceFrames(20);
+  check('simultaneous move, look, and fire', game.player.position.z < startZ - 0.4 && game.camera.yaw !== 0 && game.weapons.shots > 0);
+  pointer('[data-touch="move"]', 'pointercancel', 1); pointer('[data-touch="look"]', 'pointercancel', 2); pointer('[data-touch="fire"]', 'pointercancel', 3);
+  check('cancel clears movement and firing', game.input.moveX === 0 && game.input.moveY === 0 && !game.input.touchFire && game.touch.pointers.size === 0);
+  tap('[data-toggle="aim"]'); check('aim toggles on', game.player.aiming);
+  tap('[data-key="KeyV"]'); check('first-person aim works by touch', game.camera.firstPerson && !game.player.model.group.visible);
+  tap('[data-toggle="aim"]'); check('aim toggles off', !game.player.aiming);
+  tap('[data-key="Digit2"]'); check('touch switches to pistol', game.weapons.slot === 1);
+  const ammo = game.weapons.current.ammo;
+  tap('[data-touch="fire"]'); check('quick pistol tap survives between frames', game.weapons.current.ammo === ammo - 1);
+  tap('[data-key="KeyR"]'); check('touch reload starts', game.weapons.current.reloading); window.advanceFrames(120);
+  check('touch reload completes', game.weapons.current.ammo === 12);
+  tap('[data-key="KeyC"]'); check('touch crouch', game.player.crouched); tap('[data-key="KeyC"]');
+  tap('[data-key="Space"]'); window.advanceFrames(8); check('touch jump', game.player.position.y > 0.4); window.advanceFrames(60);
+  tap('[data-toggle="sprint"]'); pointer('[data-touch="move"]', 'pointerdown', 1, 0, -40); window.advanceFrames(15);
+  check('touch sprint consumes stamina', game.player.sprinting && game.player.stamina < 100);
+  game.pause(); check('pause clears all touch state', !game.input.touchSprint && !game.input.touchAim && !game.input.fire && game.input.moveY === 0 && game.touch.pointers.size === 0);
+  pointer('[data-touch="move"]', 'pointerup', 1); game.resume(); window.advanceFrames(1);
+  check('resume has no stuck movement', game.input.moveY === 0 && !game.input.fire);
+  game.start();
+  for (const enemy of game.enemies) enemy.damage(1000, game.player.position);
+  game.weapons.kills = game.enemies.length; game.player.position.set(0, 0, -29); window.advanceFrames(1);
+  check('extract touch button appears at cleared gate', !game.touch.extract.hidden);
+  tap('[data-key="KeyE"]'); check('touch extraction completes encounter', game.state === 'cleared');
+  game.start(); window.advanceFrames(1);
+  const controls = [...game.touch.element.querySelectorAll('button:not([hidden]),.touch-stick')];
+  for (const control of controls) {
+    const b = control.getBoundingClientRect();
+    check(`touch control fits: ${control.getAttribute('aria-label')}`, b.x >= 0 && b.y >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && b.width >= 44 && b.height >= 42, JSON.stringify({ x: b.x, y: b.y, w: b.width, h: b.height }));
+  }
+  const stick = game.touch.stick.getBoundingClientRect(), actions = el('.touch-actions').getBoundingClientRect();
+  check('movement stick does not overlap actions', stick.right < actions.left);
+  for (const control of controls) {
+    const b = control.getBoundingClientRect(); const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    check(`touch control receives hits: ${control.getAttribute('aria-label')}`, hit === control || control.contains(hit));
+  }
+  game.menu(); game.view.render = originalRender; game.camera.menu(game.time, true); originalRender();
+  check('mobile checks have no errors', errors.length === 0, errors.join('\n'));
   return results;
 };
 
