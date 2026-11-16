@@ -1,0 +1,51 @@
+# Validation record — 2026-11-17
+
+Scope: Phase 1 technical foundation and Phase 2 combat slice only.
+
+## Phase 1
+
+Created the Vite entry/configuration, renderer, original procedural harbor, articulated character, shared collision queries, input manager, third-person camera, settings manager, menu/HUD, and startup error fallback.
+
+- `npm install`: passed; 15 packages installed, audit reported 0 vulnerabilities. npm reported esbuild's postinstall was not covered by its allowScripts setting; Vite dev/build/preview nevertheless ran successfully without changing approval settings.
+- `npm run dev`: passed at `http://127.0.0.1:5174/`. Port 5173 was occupied; no existing process was stopped.
+- Foundation tests: wall rays/sight, collision tunneling, landing on low cover, settings sanitization — passed.
+- Browser module integration: walking moved forward, sprinting moved faster and consumed stamina, crouch toggled, jump rose/landed, and Esc paused — passed through deterministic frame driver.
+- Initial production compilation passed before combat was connected.
+
+## Phase 2
+
+Added weapon definitions/state, rifle/pistol handling, hitscan and muzzle-obstruction checks, fixed effects pool, synthesized audio, grid navigation, patrol/detection/investigation/search/cover/attack/death behavior, health/armor, restart/defeat/clear flow, real graphics presets, settings UI, and documentation. Rigid character pieces were subsequently merged by material to reduce draw calls.
+
+- `npm test`: **12/12 passed**. Includes ammunition/cooldown, reload conservation/timing, supported fire modes, routing around cover, blocked enemy detection, gradual detection/search expiry, sound range, and armor damage.
+- Browser gameplay integration: **24/24 passed** after character optimization. Walking/sprint/crouch/jump, first-person hiding and third-person restoration, weapon switching, semi-auto behavior, reload, rifle modes/three-round burst, paused simulation, visible-target damage/death, patrol, detection/combat, incoming damage, defeat, restart, extraction, restart resource reuse, and captured error check.
+- Browser UI/settings integration: **15/15 passed at each of 1280×720, 1366×768, and 1920×1080**. Real preset effects, numeric/boolean settings updates, localStorage write, modal bounds, field manual, menu button/HUD bounds, pause display, and captured error check.
+- `npm run build`: passed; creates `dist`. Bundled Three.js approximately 485 KB / 122 KB gzip; game JS approximately 66 KB / 23 KB gzip; CSS approximately 15 KB / 4 KB gzip.
+- `npm run preview`: passed at `http://127.0.0.1:4173/`.
+- Production clean-origin startup: passed with default settings, original scene, zero captured errors and zero captured warnings. JS, Three.js, and CSS requests returned HTTP 200.
+- Production Deploy: enters playing state, starts audio context after activation, creates three ambient oscillator nodes, and activates pointer-lock fallback in this host. Zero captured errors/warnings.
+- Production malformed-settings recovery: invalid JSON in this project's localStorage key recovered to defaults with zero captured errors/warnings. Test data was removed afterward.
+- Nested deployment: actual `dist` served at `/shadow-strike/` through `tests/serve-subfolder.mjs`; game JS, Three.js, and CSS all returned HTTP 200 beneath the prefix, with zero captured errors/warnings. The temporary server's first fixed port was occupied; it was changed to use an automatically assigned free port.
+- Runtime source scan: no remote runtime imports, CDN requests, external fonts, TODO, or FIXME markers. SVG namespace URL is metadata, not a network dependency. Recorded production requests are local only.
+- Restart resource allocation check passed across ten restarts. The title scene used approximately 308 draw calls and 14.8K triangles after merging, compared with 399 calls before. These counts are observations, not FPS benchmarks.
+
+## Limits of this validation
+
+The available in-app browser reported `document.hidden === true` and delivered no requestAnimationFrame callbacks even after its pane was shown. Standard automation click actions consequently timed out while waiting for stable animation frames. DOM-node interaction and page-side button activation worked. Native pointer lock was unavailable, and the implemented fallback activated.
+
+`tests/browser.html` therefore replaces only the animation-frame scheduler with a deterministic driver and imports the same actual game classes. Gameplay checks use input events plus isolated fixtures; the harness is excluded from the production build. Production validation checked startup, bundles, deployment state, audio activation, and settings recovery without pretending to complete a natural live playthrough.
+
+The current model could not inspect the emitted screenshot image. DOM geometry checks establish bounds, not subjective visual acceptance. **Art direction, camera feel, audible quality, native pointer lock, sustained FPS, and natural human encounter balance remain to be verified in a foreground desktop browser.** No 60/30 FPS target is claimed. Full offline operation was supported by local-only assets and request inspection, but the browser's network was not disconnected for a separate offline-mode test.
+
+The five campaign missions, progression/inventory, broader equipment/AI, cinematics, save export/import, and endings remain unimplemented as required by the first-pass scope. See README for the complete feature/limitation list.
+
+## Reproduce
+
+```sh
+npm install
+npm test
+npm run dev
+npm run build
+npm run preview
+```
+
+During development, open `/tests/browser.html`. In that page's developer console, run `runIntegration()` and `runUiIntegration()` to get the individual assertion results. Use a clean origin or clear only `shadow-strike.settings.v1` when checking default settings. For subfolder validation, run `node tests/serve-subfolder.mjs` and open the printed URL.

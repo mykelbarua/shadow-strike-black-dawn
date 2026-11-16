@@ -1,0 +1,115 @@
+import '../src/style.css';
+import { Game } from '../src/core/Game.js';
+
+const errors = [];
+window.addEventListener('error', event => errors.push(event.message));
+window.addEventListener('unhandledrejection', event => errors.push(String(event.reason)));
+const game = new Game(document.querySelector('#game'), document.querySelector('#ui'));
+document.querySelector('#boot').remove();
+window.shadowStrike = { snapshot: () => ({ ...game.snapshot(), errors: [...errors] }) };
+
+window.runUiIntegration = () => {
+  const results = [];
+  const check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
+  const original = { ...game.settings.value };
+  game.menu(); game.ui.openModal('settings');
+  const setting = (key, value) => {
+    const input = game.ui.modalBody.querySelector(`[data-setting="${key}"]`);
+    if (input.type === 'checkbox') input.checked = value; else input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  setting('quality', 'low');
+  check('Low preset disables shadows and lowers resolution', !game.view.renderer.shadowMap.enabled && game.view.renderer.getPixelRatio() <= 0.75);
+  setting('quality', 'high');
+  check('High preset enables 2048 shadows', game.view.renderer.shadowMap.enabled && game.view.moon.shadow.mapSize.x === 2048);
+  setting('fov', 80); setting('sensitivity', 1.7); setting('mute', true); setting('reducedMotion', true);
+  check('settings UI applies numeric and boolean values', game.settings.value.fov === 80 && game.settings.value.sensitivity === 1.7 && game.settings.value.mute && game.settings.value.reducedMotion);
+  const saved = JSON.parse(localStorage.getItem('shadow-strike.settings.v1'));
+  check('settings persist to localStorage', saved.fov === 80 && saved.quality === 'high' && saved.mute);
+  const modal = game.ui.backdrop.querySelector('.modal').getBoundingClientRect();
+  check('settings modal fits viewport', modal.top >= 0 && modal.bottom <= innerHeight && modal.left >= 0 && modal.right <= innerWidth);
+  game.ui.closeModal(); game.ui.openModal('manual');
+  check('field manual contains controls', game.ui.modalBody.querySelectorAll('kbd').length === 15);
+  game.ui.closeModal();
+  for (const button of game.ui.root.querySelectorAll('.menu-actions button')) {
+    const b = button.getBoundingClientRect();
+    check(`menu button fits: ${button.textContent.trim()}`, b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight);
+  }
+  game.start(); window.advanceFrames(1);
+  for (const selector of ['.objective', '.vitals', '.weapon-hud', '.compass']) {
+    const b = game.ui.root.querySelector(selector).getBoundingClientRect();
+    check(`HUD fits: ${selector}`, b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight);
+  }
+  game.pause();
+  check('pause menu visible', !game.ui.root.querySelector('[data-screen="paused"]').hidden);
+  game.applySettings(original); game.menu(); window.advanceFrames(1);
+  check('UI checks captured no errors', errors.length === 0, errors.join('\n'));
+  return results;
+};
+
+window.runIntegration = () => {
+  const results = [];
+  const check = (name, condition, details = '') => { results.push({ name, pass: Boolean(condition), details }); };
+  const key = (code, down = true) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+  const tap = code => { key(code); window.advanceFrames(1); key(code, false); };
+  const render = game.view.render.bind(game.view);
+  game.view.render = () => {};
+  game.start();
+  window.advanceFrames(1);
+  key('KeyW'); window.advanceFrames(30); key('KeyW', false);
+  const walkZ = game.player.position.z;
+  check('walking moves forward', walkZ < 22);
+  key('KeyW'); key('ShiftLeft'); window.advanceFrames(30); key('KeyW', false); key('ShiftLeft', false);
+  check('sprinting moves faster and drains stamina', walkZ - game.player.position.z > 2.5 && game.player.stamina < 100);
+  tap('KeyC'); check('crouch toggle', game.player.crouched);
+  tap('KeyC'); key('Space'); window.advanceFrames(8); key('Space', false);
+  check('jump rises above ground', game.player.position.y > 0.5);
+  window.advanceFrames(60); check('jump lands', game.player.position.y === 0);
+  game.input.aim = true; tap('KeyV'); check('first-person aim hides player mesh', game.camera.firstPerson && !game.player.model.group.visible);
+  game.input.aim = false; window.advanceFrames(1); check('third-person restores player mesh', game.player.model.group.visible);
+  tap('Digit2'); check('pistol switching', game.weapons.slot === 1 && game.weapons.current.ammo === 12);
+  game.input.fire = true; window.advanceFrames(1); game.input.fire = false; window.advanceFrames(20);
+  check('pistol fires once per press', game.weapons.current.ammo === 11 && game.weapons.shots === 1);
+  tap('KeyR'); check('reload starts', game.weapons.current.reloading);
+  window.advanceFrames(120); check('reload transfers reserve ammunition', game.weapons.current.ammo === 12 && game.weapons.current.reserve === 59);
+  tap('Digit1'); tap('KeyB'); check('rifle changes to semi', game.weapons.current.mode === 'SEMI');
+  tap('KeyB'); check('rifle changes to burst', game.weapons.current.mode === 'BURST');
+  game.input.fire = true; window.advanceFrames(35); game.input.fire = false; window.advanceFrames(1);
+  check('burst fires exactly three rounds', game.weapons.current.ammo === 27);
+  const beforePause = game.elapsed; game.pause(); window.advanceFrames(60);
+  check('pause freezes simulation', game.elapsed === beforePause && game.state === 'paused');
+  game.resume(); game.start();
+  // Stable firing fixture isolates hit detection from patrol movement.
+  const enemy = game.enemies[0]; enemy.position.set(0, 0, 7); enemy.updateBox();
+  game.camera.firstPerson = true; game.input.aim = true; game.camera.pitch = -0.025;
+  window.advanceFrames(1);
+  game.input.fire = true;
+  for (let i = 0; i < 60; i++) {
+    enemy.position.set(0, 0, 7); enemy.updateBox();
+    window.advanceFrames(1);
+    if (enemy.health <= 0) break;
+  }
+  game.input.fire = false;
+  check('aimed hitscan damages and kills a visible guard', enemy.health === 0 && game.weapons.kills === 1, `health=${enemy.health}, hits=${game.weapons.hits}`);
+  game.start();
+  const patrolStart = game.enemies[1].position.clone(); window.advanceFrames(90);
+  check('guards patrol', patrolStart.distanceTo(game.enemies[1].position) > 0.5);
+  const guard = game.enemies[0]; guard.position.set(0, 0, 12); guard.heading = Math.PI;
+  guard.model.group.rotation.y = Math.PI; guard.updateBox();
+  window.advanceFrames(180);
+  check('line-of-sight detection leads to combat', guard.alerted && guard.detection >= 0.95, guard.state);
+  check('enemy combat damages armor or health', game.player.armor < 75 || game.player.health < 100, `${game.player.health}/${game.player.armor}`);
+  game.player.takeDamage(1000); window.advanceFrames(1);
+  check('lethal damage opens defeat screen', game.state === 'dead');
+  game.start();
+  check('restart resets health, ammo, guards, and encounter', game.player.health === 100 && game.player.armor === 75 && game.weapons.current.ammo === 30 && game.weapons.kills === 0 && game.enemies.every(item => item.health === 100));
+  for (const item of game.enemies) item.damage(1000, game.player.position);
+  game.weapons.kills = game.enemies.length; game.player.position.set(0, 0, -29); tap('KeyE');
+  check('cleared checkpoint extracts into result screen', game.state === 'cleared');
+  const resources = { ...game.view.renderer.info.memory };
+  for (let i = 0; i < 10; i++) game.start();
+  check('restart reuses allocated resources', resources.geometries === game.view.renderer.info.memory.geometries && resources.textures === game.view.renderer.info.memory.textures);
+  game.menu(); game.view.render = render; game.camera.menu(game.time, true); render();
+  check('no captured JavaScript errors', errors.length === 0, errors.join('\n'));
+  return { results, snapshot: window.shadowStrike.snapshot() };
+};

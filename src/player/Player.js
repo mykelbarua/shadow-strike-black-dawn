@@ -1,0 +1,74 @@
+import * as THREE from 'three';
+import { CharacterModel } from '../rendering/CharacterModel.js';
+import { moveCapsule, floorHeight, overlaps } from '../world/Collision.js';
+
+export class Player {
+  constructor(scene, level) {
+    this.level = level;
+    this.model = new CharacterModel();
+    scene.add(this.model.group);
+    this.position = this.model.group.position;
+    this.velocity = new THREE.Vector3();
+    this.eye = new THREE.Vector3();
+    this.reset();
+  }
+  reset() {
+    this.position.set(this.level.spawn.x, 0, this.level.spawn.z);
+    this.velocity.set(0, 0, 0);
+    this.health = 100; this.armor = 75; this.stamina = 100;
+    this.crouchToggle = false; this.crouched = false; this.aiming = false;
+    this.sprinting = false; this.grounded = true; this.speed = 0;
+    this.heading = 0; this.walkTime = 0; this.damageCooldown = 0;
+    this.model.group.visible = true;
+    this.model.group.rotation.set(0, 0, 0);
+  }
+  update(dt, input, camera, time) {
+    if (input.consume('KeyC')) this.crouchToggle = !this.crouchToggle;
+    const wantsCrouch = this.crouchToggle || input.down('ControlLeft') || input.down('ControlRight');
+    if (wantsCrouch) this.crouched = true;
+    else if (!this.level.colliders.some(box => overlaps(this.position, 0.32, 1.78, box))) this.crouched = false;
+    this.aiming = input.aim;
+    const forward = (input.down('KeyW') ? 1 : 0) - (input.down('KeyS') ? 1 : 0);
+    const side = (input.down('KeyD') ? 1 : 0) - (input.down('KeyA') ? 1 : 0);
+    const moving = forward !== 0 || side !== 0;
+    this.sprinting = moving && input.down('ShiftLeft') && !this.aiming && !this.crouched && this.stamina > 1;
+    let speed = this.sprinting ? 6.4 : this.crouched ? 1.7 : this.aiming ? 2.0 : 3.7;
+    this.stamina = THREE.MathUtils.clamp(this.stamina + dt * (this.sprinting ? -18 : 13), 0, 100);
+    if (this.stamina < 1) this.sprinting = false;
+    const normal = moving ? Math.hypot(forward, side) : 1;
+    const sin = Math.sin(camera.yaw), cos = Math.cos(camera.yaw);
+    const targetX = (side * cos - forward * sin) / normal * speed;
+    const targetZ = (-forward * cos - side * sin) / normal * speed;
+    const blend = 1 - Math.exp(-14 * dt);
+    this.velocity.x += (targetX - this.velocity.x) * blend;
+    this.velocity.z += (targetZ - this.velocity.z) * blend;
+    if (input.consume('Space') && this.grounded && !this.crouched && this.stamina >= 8) {
+      this.velocity.y = 6.5; this.grounded = false; this.stamina -= 8;
+    }
+    const oldY = this.position.y;
+    this.velocity.y -= 18 * dt;
+    this.position.y += this.velocity.y * dt;
+    const floor = floorHeight(this.position, 0.3, oldY, this.position.y, this.level.colliders);
+    if (this.position.y <= floor && this.velocity.y <= 0) {
+      this.position.y = floor; this.velocity.y = 0; this.grounded = true;
+    } else this.grounded = false;
+    moveCapsule(this.position, this.velocity.x * dt, this.velocity.z * dt, 0.32, this.crouched ? 1.2 : 1.78, this.level.colliders, this.level.bounds);
+    this.speed = Math.hypot(this.velocity.x, this.velocity.z);
+    this.heading = camera.yaw;
+    this.model.group.rotation.y = this.heading;
+    this.eye.copy(this.position); this.eye.y += this.crouched ? 1.1 : 1.62;
+    this.walkTime += dt * (this.speed > 0.5 && this.grounded ? 1 : 0);
+    this.damageCooldown = Math.max(0, this.damageCooldown - dt);
+    this.model.animate(dt, time, this.speed, this.crouched, this.aiming, this.reloading);
+  }
+  takeDamage(amount) {
+    if (this.health <= 0) return 0;
+    const absorbed = Math.min(this.armor, amount * 0.7);
+    this.armor = Math.max(0, this.armor - absorbed);
+    const loss = amount - absorbed;
+    this.health = Math.max(0, this.health - loss);
+    this.damageCooldown = 0.3;
+    return loss;
+  }
+  dispose() { this.model.dispose(); }
+}

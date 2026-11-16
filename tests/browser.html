@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shadow Strike integration harness</title></head>
+<body><main id="app"><canvas id="game" tabindex="0" aria-label="Shadow Strike 3D game. Use WASD to move and mouse to look."></canvas><div id="ui"></div><div id="boot">TEST HARNESS</div></main>
+<script>
+// Test-only deterministic frame driver for hosts that suspend hidden webviews.
+let frameCallback, clock = 0;
+window.requestAnimationFrame = callback => { frameCallback = callback; return 1; };
+window.cancelAnimationFrame = () => { frameCallback = null; };
+window.advanceFrames = count => { for(let i = 0; i < count; i++) { const callback = frameCallback; frameCallback = null; clock += 1000 / 60; callback?.(clock); } };
+</script><script type="module" src="./browser-integration.js"></script></body></html>

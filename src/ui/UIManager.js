@@ -1,0 +1,133 @@
+const emblem = `<svg viewBox="0 0 50 60" aria-hidden="true"><path d="M29 3 8 32h15l-3 25 23-34H28Z" fill="currentColor"/><path d="M3 8v42M47 8v42" fill="none" stroke="currentColor" stroke-width="1"/></svg>`;
+const controls = [['W A S D', 'Move'], ['MOUSE', 'Look'], ['LEFT MOUSE', 'Fire'], ['RIGHT MOUSE', 'Hold aim'], ['SHIFT', 'Hold sprint'], ['C / CTRL', 'Toggle / hold crouch'], ['SPACE', 'Jump onto low cover'], ['R', 'Reload'], ['1 / 2 · WHEEL', 'Switch rifle / pistol'], ['B', 'Cycle fire mode'], ['V', 'First-person aim'], ['X', 'Switch shoulder'], ['E', 'Extract at cleared gate'], ['ESC', 'Pause'], ['F3', 'Performance readout']];
+
+export class UIManager {
+  constructor(root, callbacks, settings) {
+    this.root = root; this.callbacks = callbacks; this.settings = settings;
+    this.screen = 'menu'; this.modal = null; this.toastUntil = 0; this.hitUntil = 0; this.damageUntil = 0;
+    root.innerHTML = `
+      <div class="cinematic-shade"></div>
+      <header class="brandbar"><div class="brandmark">${emblem}<span>VALE / OPERATIONS DIVISION</span></div><span class="classified">VARDONA COAST <i></i> 02:14 LOCAL</span></header>
+      <section class="menu screen" data-screen="menu">
+        <div class="menu-content"><div class="eyebrow"><span class="line"></span> A SHADOW PROTOCOL STORY</div>
+          <h1>SHADOW<br><span>STRIKE</span></h1><div class="subtitle-title">BLACK DAWN</div>
+          <p class="menu-tagline">The city went dark.<br>The truth is still inside.</p>
+          <div class="menu-actions"><button class="primary" data-action="start"><span>DEPLOY TO CHECKPOINT</span><b>↗</b></button><button class="text-button" data-action="manual">FIELD MANUAL <span>↗</span></button><button class="text-button" data-action="settings">SETTINGS <span>↗</span></button></div>
+          <div class="slice-note"><span class="status-dot"></span> COMBAT VERTICAL SLICE <span>/ PHASE 01—02</span></div>
+        </div>
+        <aside class="dossier"><div class="dossier-top"><span>OPERATIONAL BRIEF</span><span>001</span></div><div class="coordinates">42° 18′ N &nbsp; / &nbsp; 18° 41′ E</div><h2>THE COASTAL<br>CHECKPOINT</h2><p>Captain Arin Vale. Breach the Dominion cordon, neutralize the guard detail, and secure the north gate.</p><div class="dossier-meta"><span>INSERTION<br><strong>ON FOOT</strong></span><span>CONDITIONS<br><strong>HEAVY RAIN</strong></span><span>HOSTILES<br><strong>6 CONFIRMED</strong></span></div><div class="dossier-bottom">SINGLE PLAYER <span>LOCAL / OFFLINE READY</span></div></aside>
+      </section>
+      <section class="hud screen" data-screen="playing" hidden>
+        <div class="objective"><div class="eyebrow">CHECKPOINT 03 <span>•</span> LIVE OPERATION</div><h2 data-hud="objective">Break the Dominion cordon</h2><p data-hud="remaining">6 guards remaining</p></div>
+        <div class="compass"><span>NW</span><b data-hud="compass">000</b><span>NE</span><i></i></div>
+        <div class="operator">CAPT. ARIN VALE <button aria-label="Pause game" data-action="pause">Ⅱ</button></div>
+        <div class="reticle" data-hud="reticle"><i></i><i></i><i></i><i></i><span></span></div>
+        <div class="hit-marker" data-hud="hit">╳</div>
+        <div class="detection"><div class="detection-label" data-hud="alertLabel">UNDETECTED</div><div class="detection-track"><i data-hud="alertBar"></i></div></div>
+        <div class="interaction" data-hud="interaction" hidden></div>
+        <div class="vitals"><div class="vitals-heading"><span>VALE</span><b data-hud="stance">STANDING</b></div><div class="health-row"><span>+</span><strong data-hud="health">100</strong><small>VITALS</small></div><div class="health-track"><i data-hud="healthBar"></i></div><div class="secondary-vital"><span>ARMOR <b data-hud="armor">75</b></span><div><i data-hud="armorBar"></i></div></div><div class="secondary-vital stamina"><span>STAMINA</span><div><i data-hud="staminaBar"></i></div></div></div>
+        <div class="weapon-hud"><div class="weapon-name" data-hud="weaponName">KESTREL AR-4</div><div class="ammo"><strong data-hud="ammo">30</strong><span>/ <b data-hud="reserve">150</b></span><small data-hud="fireMode">AUTO</small></div><div class="reload-track" data-hud="reloadTrack" hidden><i data-hud="reloadBar"></i><span>RELOADING</span></div><div class="weapon-slots"><span data-hud="slot0">1 &nbsp; AR-4</span><span data-hud="slot1">2 &nbsp; P-9</span></div></div>
+        <div class="control-hint">WASD <span>MOVE</span> &nbsp; RMB <span>AIM</span> &nbsp; R <span>RELOAD</span> &nbsp; C <span>CROUCH</span></div>
+      </section>
+      <section class="overlay screen" data-screen="paused" hidden><div class="overlay-card"><div class="eyebrow">CONNECTION HELD</div><h2>OPERATION<br>PAUSED</h2><p>Take a breath. The checkpoint can wait.</p><button class="primary" data-action="resume">RESUME OPERATION <b>↗</b></button><div class="overlay-actions"><button data-action="restart">Restart checkpoint</button><button data-action="manual">Field manual</button><button data-action="settings">Settings</button><button data-action="menu">Return to main menu</button></div></div></section>
+      <section class="overlay screen" data-screen="result" hidden><div class="overlay-card result-card"><div class="eyebrow" data-hud="resultEyebrow">SIGNAL LOST</div><h2 data-hud="resultTitle">OPERATOR<br>DOWN</h2><p data-hud="resultCopy">Regroup and find another approach.</p><div class="result-stats"><div><strong data-hud="resultKills">0 / 6</strong><span>GUARDS NEUTRALIZED</span></div><div><strong data-hud="resultTime">00:00</strong><span>TIME IN FIELD</span></div><div><strong data-hud="resultAccuracy">0%</strong><span>ACCURACY</span></div></div><button class="primary" data-action="restart">REDEPLOY <b>↗</b></button><button class="text-button" data-action="menu">RETURN TO MAIN MENU <span>↗</span></button></div></section>
+      <div class="modal-backdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><div><div class="eyebrow">OPERATOR CONFIGURATION</div><h2 id="modal-title">SETTINGS</h2></div><button class="close-modal" aria-label="Close dialog" data-action="close">✕</button></header><div class="modal-body"></div><footer>All changes apply immediately. Settings are saved on this device.</footer></section></div>
+      <div class="damage-vignette" data-hud="damage"></div><div class="toast" role="status" hidden></div><div class="performance" data-hud="performance" hidden></div>
+      <footer class="buildbar"><span>SHADOW STRIKE <b>/</b> BLACK DAWN</span><span>PROCEDURAL EDITION <b>•</b> v0.2.0</span><span class="build-status"><i></i> SYSTEMS READY</span></footer>`;
+    this.refs = {};
+    root.querySelectorAll('[data-hud]').forEach(element => this.refs[element.dataset.hud] = element);
+    this.screens = [...root.querySelectorAll('[data-screen]')];
+    this.backdrop = root.querySelector('.modal-backdrop'); this.modalBody = root.querySelector('.modal-body');
+    this.toastElement = root.querySelector('.toast');
+    root.addEventListener('click', event => {
+      const button = event.target.closest('[data-action]');
+      if (!button) return;
+      event.stopPropagation();
+      const action = button.dataset.action;
+      if (action === 'settings' || action === 'manual') this.openModal(action);
+      else if (action === 'close') this.closeModal();
+      else callbacks[{ start: 'onStart', resume: 'onResume', restart: 'onRestart', menu: 'onMenu', pause: 'onPause' }[action]]?.();
+    });
+    root.addEventListener('input', event => {
+      const key = event.target.dataset.setting;
+      if (!key) return;
+      const value = event.target.type === 'checkbox' ? event.target.checked : event.target.type === 'range' ? Number(event.target.value) : event.target.value;
+      callbacks.onSettings({ [key]: value });
+    });
+    this.keyHandler = event => {
+      if (!this.modal) return;
+      if (event.code === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); this.closeModal(); }
+      if (event.code === 'Tab') {
+        const focusable = [...this.backdrop.querySelectorAll('button,input,select')];
+        if (event.shiftKey && document.activeElement === focusable[0]) { event.preventDefault(); focusable[focusable.length - 1].focus(); }
+        else if (!event.shiftKey && document.activeElement === focusable[focusable.length - 1]) { event.preventDefault(); focusable[0].focus(); }
+      }
+    };
+    window.addEventListener('keydown', this.keyHandler, true);
+    this.setScreen('menu');
+  }
+  get modalOpen() { return Boolean(this.modal); }
+  setScreen(name, data = {}) {
+    this.closeModal(); this.screen = name;
+    this.root.dataset.state = name;
+    for (const screen of this.screens) screen.hidden = screen.dataset.screen !== (name === 'dead' || name === 'cleared' ? 'result' : name);
+    if (name === 'dead' || name === 'cleared') {
+      const cleared = name === 'cleared';
+      this.refs.resultEyebrow.textContent = cleared ? 'CORDON SECURED' : 'SIGNAL LOST';
+      this.refs.resultTitle.innerHTML = cleared ? 'CHECKPOINT<br>CLEARED' : 'OPERATOR<br>DOWN';
+      this.refs.resultCopy.textContent = cleared ? 'The north gate is ours. The city beyond will have to wait for the next phase.' : 'Regroup. Use cover, break sight lines, and approach from the flanks.';
+      this.refs.resultKills.textContent = `${data.kills || 0} / ${data.total || 6}`;
+      this.refs.resultTime.textContent = this.formatTime(data.elapsed || 0);
+      this.refs.resultAccuracy.textContent = `${Math.round(data.accuracy || 0)}%`;
+    }
+  }
+  openModal(type) {
+    this.modal = type; this.previousFocus = document.activeElement; this.backdrop.hidden = false;
+    this.root.querySelector('#modal-title').textContent = type === 'manual' ? 'FIELD MANUAL' : 'SETTINGS';
+    if (type === 'manual') {
+      this.modalBody.innerHTML = `<p class="manual-intro">Neutralize six Dominion guards, then reach the illuminated north gate and press E to extract. Cover blocks bullets and enemy sight. Move quietly to delay detection.</p><div class="controls-grid">${controls.map(([key, label]) => `<div><kbd>${key}</kbd><span>${label}</span></div>`).join('')}</div><p class="manual-note">Desktop mouse and keyboard required. Click Deploy to capture the mouse. If capture is unavailable, move the cursor over the scene to look. Esc releases the mouse and pauses. Phase 1–2 includes a combat encounter; campaign missions follow in later phases.</p>`;
+    } else {
+      const range = (key, label, min, max, step) => `<label class="setting-row"><span>${label}<output data-output="${key}"></output></span><input aria-label="${label}" type="range" data-setting="${key}" min="${min}" max="${max}" step="${step}"></label>`;
+      const checkbox = (key, label) => `<label class="setting-check"><span>${label}</span><input type="checkbox" data-setting="${key}"></label>`;
+      this.modalBody.innerHTML = `<div class="settings-section">RENDERING & CONTROLS</div><label class="setting-row"><span>Graphics preset</span><select aria-label="Graphics preset" data-setting="quality"><option value="low">Low — performance</option><option value="medium">Medium — balanced</option><option value="high">High — detail</option></select></label>${range('sensitivity', 'Mouse sensitivity', 0.2, 3, 0.1)}${range('fov', 'Field of view', 50, 90, 1)}${checkbox('invertY', 'Invert vertical look')}${checkbox('reducedMotion', 'Reduced camera motion')}${checkbox('showFps', 'Performance readout')}<div class="settings-section">AUDIO</div>${range('master', 'Master volume', 0, 1, 0.05)}${range('music', 'Atmosphere volume', 0, 1, 0.05)}${range('effects', 'Effects volume', 0, 1, 0.05)}${checkbox('mute', 'Mute all audio')}<p class="manual-note">Presets adjust resolution, shadows, draw distance, and rain density. Audio begins after deployment. All sound is synthesized locally.</p>`;
+      this.setSettings(this.settings);
+    }
+    this.backdrop.querySelector('.close-modal').focus();
+  }
+  closeModal() { if (!this.backdrop) return; this.backdrop.hidden = true; this.modal = null; this.previousFocus?.focus?.(); }
+  setSettings(settings) {
+    this.settings = settings;
+    this.modalBody.querySelectorAll('[data-setting]').forEach(input => {
+      const key = input.dataset.setting;
+      if (input.type === 'checkbox') input.checked = settings[key]; else input.value = settings[key];
+      const output = this.modalBody.querySelector(`[data-output="${key}"]`);
+      if (output) output.textContent = key === 'fov' ? `${settings[key]}°` : key === 'sensitivity' ? `${settings[key].toFixed(1)}×` : `${Math.round(settings[key] * 100)}%`;
+    });
+  }
+  formatTime(seconds) { return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`; }
+  update(data) {
+    const r = this.refs, now = performance.now();
+    const text = (key, value) => { const string = String(value); if (r[key].textContent !== string) r[key].textContent = string; };
+    text('health', Math.ceil(data.health)); text('armor', Math.ceil(data.armor));
+    r.healthBar.style.width = `${data.health}%`; r.armorBar.style.width = `${data.armor}%`; r.staminaBar.style.width = `${data.stamina}%`;
+    text('stance', data.crouched ? 'CROUCHED' : data.sprinting ? 'SPRINTING' : 'STANDING');
+    text('weaponName', data.weaponName.toUpperCase()); text('ammo', String(data.ammo).padStart(2, '0')); text('reserve', data.reserve); text('fireMode', data.fireMode);
+    r.slot0.classList.toggle('selected', data.weaponSlot === 0); r.slot1.classList.toggle('selected', data.weaponSlot === 1);
+    r.reticle.classList.toggle('aiming', data.aiming);
+    r.reloadTrack.hidden = data.reloadProgress < 0; r.reloadBar.style.width = `${Math.max(0, data.reloadProgress) * 100}%`;
+    text('remaining', data.kills === data.total ? 'Reach the north gate to extract' : `${data.total - data.kills} guards remaining`);
+    text('objective', data.kills === data.total ? 'Secure the north gate' : 'Break the Dominion cordon');
+    text('compass', `${String(Math.round(data.compass)).padStart(3, '0')}°`);
+    text('alertLabel', data.alert > 0.95 ? 'CONTACT / ENGAGED' : data.alert > 0.05 ? 'DETECTION RISING' : 'UNDETECTED');
+    r.alertBar.style.width = `${data.alert * 100}%`; r.alertBar.classList.toggle('danger', data.alert > 0.7);
+    r.interaction.hidden = !data.interaction; text('interaction', data.interaction || '');
+    r.hit.classList.toggle('visible', now < this.hitUntil); r.damage.style.opacity = now < this.damageUntil ? '1' : '0';
+    this.toastElement.hidden = now > this.toastUntil;
+    r.performance.hidden = !this.settings.showFps;
+    if (this.settings.showFps) text('performance', `${Math.round(data.fps)} FPS · ${data.drawCalls} CALLS · ${Math.round(data.triangles / 1000)}K TRI · ${data.particles} FX`);
+  }
+  showToast(text, seconds = 3) { this.toastElement.textContent = text; this.toastUntil = performance.now() + seconds * 1000; this.toastElement.hidden = false; }
+  hit(killed = false) { this.hitUntil = performance.now() + 160; this.refs.hit.classList.toggle('kill', killed); }
+  damage() { this.damageUntil = performance.now() + 350; }
+  dispose() { window.removeEventListener('keydown', this.keyHandler, true); }
+}
