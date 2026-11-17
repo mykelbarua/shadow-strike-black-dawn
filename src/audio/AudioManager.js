@@ -22,6 +22,12 @@ export class AudioManager {
         const filter = this.context.createBiquadFilter(); filter.type = 'highpass'; filter.frequency.value = 650;
         this.rainGain = this.context.createGain(); this.rainGain.gain.value = 0.13;
         this.rain.connect(filter); filter.connect(this.rainGain); this.rainGain.connect(this.effects); this.rain.start();
+        // District ambience: low wind bed under a lighter rain wash.
+        this.wind = this.context.createBufferSource(); this.wind.buffer = this.noiseBuffer; this.wind.loop = true;
+        const windFilter = this.context.createBiquadFilter(); windFilter.type = 'lowpass'; windFilter.frequency.value = 300;
+        this.windGain = this.context.createGain(); this.windGain.gain.value = 0;
+        this.wind.connect(windFilter); windFilter.connect(this.windGain); this.windGain.connect(this.effects); this.wind.start();
+        this.nodes.add(this.wind);
         for (const frequency of [55, 82.41, 110.2]) {
           const oscillator = this.context.createOscillator();
           const gain = this.context.createGain(); gain.gain.value = 0.025;
@@ -46,6 +52,15 @@ export class AudioManager {
       if (paused) this.context.suspend().catch(() => {});
       else this.context.resume().catch(() => {});
     }
+  }
+  // Region ambience: the harbor carries steady rain; the district trades it
+  // for a low wind bed.
+  setAmbience(profile = 'harbor') {
+    this.ambience = profile;
+    if (!this.context) return;
+    const levels = profile === 'district' ? { rain: 0.04, wind: 0.1 } : { rain: 0.13, wind: 0 };
+    this.rainGain.gain.setTargetAtTime(levels.rain, this.context.currentTime, 0.3);
+    if (this.windGain) this.windGain.gain.setTargetAtTime(levels.wind, this.context.currentTime, 0.3);
   }
   tone(frequency, duration, gain = 0.1, type = 'sine', endFrequency = frequency, pan = 0) {
     if (!this.context || this.context.state !== 'running' || this.nodes.size > 35) return;

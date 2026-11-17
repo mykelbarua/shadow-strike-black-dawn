@@ -1,0 +1,133 @@
+# SHADOW STRIKE: BLACK DAWN — Level 2 Development Process Log
+
+**Task:** Add a connected but independently playable Level 2 "Broken District", improved navigation, additional enemies and weapons, and the revised desktop controls — following the approved 10-step plan (Steps 0–10), one local commit per completed step.
+
+**Rules in effect:** local commits only; no pushes, pulls, or any remote operation; unrelated parent-repository changes untouched; every step tested before its commit.
+
+**Branch:** `feat/broken-district-local` (local only). Baseline branch was `feat/shadow-strike-mobile` at `87d96bb`.
+
+---
+
+## Step 0 — Baseline inspection and execution ✅
+
+- Verified clean game folder on `feat/shadow-strike-mobile` at `87d96bb`; unrelated parent changes (`Boipoka-Store`, `Test_vyceai/`, `probes*.py`, `verify_providers_connectivity.py`) identified and excluded from all task commits.
+- Created local task branch `feat/broken-district-local`.
+- Ran the existing suite: **15/15 Node tests**, 24/24 desktop gameplay checks, 15/15 UI checks, 43/43 mobile checks (fresh load), production build OK, production preview assets HTTP 200, zero console errors.
+- Recorded baseline controls (WASD movement, mouse fire, Shift sprint, X shoulder) and rendered budget (~309 draw calls / ~14.8K triangles title scene).
+- No source changes; no commit (no empty commit per plan).
+
+**Result: baseline healthy. Proceeded to Step 1.**
+
+---
+
+## Step 1 — Input-system refactor ✅
+
+Commit: `8cb5b26` — `feat(input): add arrow movement and keyboard combat controls`
+
+- New `src/input/bindings.js`: requested defaults — **Arrow keys** move, **Tab** fire, **Shift** next weapon, sprint moved to **X**, shoulder to **Q** (resolving the Shift conflict); validated `sanitizeBindings` with per-action merging, conflict rejection, reserved Escape pause.
+- `InputManager`: semantic `actionDown` / `consumeAction` / `pressAction` / `bindingLabel` / `setBindings`; keyboard context gating (canvas/pointer-lock/touch ownership); editable-target and browser-shortcut filtering; key-repeat suppression.
+- `TouchControls`: touch buttons emit semantic actions (`data-action-id`), independent of desktop bindings; multitouch move/look/fire preserved.
+- Player/Camera/WeaponManager/Game routed through semantic actions.
+- Bindings persisted inside the existing settings key; binding capture UI with conflict messages and **Restore Defaults**; control hints, manual, and prompts generated from bindings.
+- Tests: 6 new input Node tests (21 total), 11 browser input checks; desktop 24/24, UI 15/15, mobile 45/45 regressions green; production build clean.
+
+**Committed locally. Nothing was pushed.**
+
+---
+
+## Step 2 — Independent level selection ✅
+
+Commit: `0d80707` — `feat(missions): enable independent level selection`
+
+- `src/data/missions.js`: stable mission IDs `silent-landing` and `broken-district`, card metadata, difficulty tuning (Story/Normal/Veteran → incoming damage, enemy spread, reserve scale).
+- `src/core/SaveManager.js`: versioned progress store `shadow-strike.progress.v1` (v1) — per-mission completion, best time, difficulty, loadout/unlocks, evidence, checkpoints; strict schema validation; v0/versionless migration; corrupt/future saves backed up raw; storage-unavailable fallback; atomic 1 MB JSON import/export.
+- `src/world/MissionManager.js`: token-guarded async load/unload, loading screen, failure recovery back to selection.
+- `src/ui/MissionSelect.js`: both missions selectable from a fresh save (no lock), difficulty selector, records, evidence counts, progress import/export.
+- `Game` lifecycle: `unloadMission`/`installMission` (enemies, player, level disposal incl. `InstancedMesh` buffers), difficulty tuning applied to reserves and enemy fire.
+- `Level` made subclassable; minimal `BrokenDistrict` entrance foundation for lifecycle testing.
+- Audio context now suspends in menus instead of leaving the harbor loop running.
+- Tests: 11 new save tests (32 total), 10 mission lifecycle browser checks (independent starts/completions, 4 alternating swaps dispose old scenes, exit clears actors/audio, import round trip).
+
+**Committed locally. Nothing was pushed.**
+
+---
+
+## Step 3 — Shared map and navigation framework ✅
+
+Commit: `b96e38e` — `feat(navigation): add mission maps and objective guidance`
+
+- `src/ui/MissionMap.js`: full mission map (M key / touch MAP) with player heading, objective, extraction, cover blocks, authored routes, discovered supply/evidence marks, area labels, and a legend that never reveals enemies; **Show Route Hint** draws collision-aware reachable paths; optional minimap and world objective marker with live distance.
+- Opening the map pauses combat; closing resumes safely; Escape closes; markers/routes cleared on mission unload.
+- Settings: `minimap` and `objectiveMarkers` toggles wired into the settings UI and sanitizer.
+- Tests: 7 map browser checks; 32 Node tests; production build clean.
+
+**Committed locally. Nothing was pushed.**
+
+---
+
+## Step 4 — Level 2 environment foundation ✅
+
+Commit: `cac7961` — `feat(level-2): build broken district environment`
+
+- `BrokenDistrict` full layout: evacuation gate, two enterable residences, pharmacy, market with stalls/cover, records building, two command buildings, two rooftop routes with stair ramps, below-street utility bay (Y=−3) with two ramp entrances, debris, boundary walls, skyline, extraction landmark.
+- `Collision`: explicit walkable-surface metadata (`walkSurfaceHeight`, `surfaceHeight`, `ceilingHeight`), holes, ramp interpolation; `floorHeight` level-aware and prevents airborne roof-snapping.
+- `Player`: spawn-height support, grounded ramp/stair snapping (≤0.45 step), airborne branch with ceiling collision, fall recovery below −20; camera floor relative to player height (supports underground).
+- `NavigationSystem`: rewritten — cached per-layer node grid, height-aware BFS (≤6500 nodes, ≤0.6 step edges), height-carrying paths, empty result when disconnected (no blind direct-walk fallback).
+- `Enemy`: spawn-height support, `lastKnown` carries height, corpse-rig reset, height snapping in `moveToward`, no waypoint → no movement.
+- Browser traversal verified: west stairs reach the rooftop, service ramp reaches Y=−3, start→extraction path found; a tunnel/building overlap found by testing was relocated beyond the wall.
+- Tests: 3 new traversal tests (35 total); production build clean.
+
+**Committed locally. Nothing was pushed.**
+
+---
+
+## Step 5 — Level 2 objectives and story ✅
+
+Commit: `46d21bd` — `feat(level-2): add connected story and mission objectives`
+
+- `src/world/MissionFlow.js`: seven district stages (entrance → residential search → ambush → market crossing → utility tunnel → command post → extraction) with objectives, positions, radio/subtitle lines; per-mission extraction sequence linking to the next operation ("Underground Signal").
+- Skippable **"Previously in Shadow Strike"** recap for fresh Level 2 starts (~30–45 s read), short field briefing otherwise; neither path fabricates Level 1 completion.
+- Nine interactables: two contact points (either advances the search), three evidence/intel items persisted into the progress save, an alarm relay, three supply caches; flashlight (L) with spotlight; interaction prompts generated from bindings/touch mode.
+- Safe checkpoints only (grounded, no recent damage, no alerted enemy within 13 m) with validated restore of player/weapons/enemies/flags/prop visibility; **Restart saved checkpoint** in the pause menu; "Restart mission" fully resets stage/flags.
+- Fixed two real bugs found by the new checks: strict-mode assignment to getter-only mission properties, and a hybrid-device input bug where menu focus on a hidden button disabled physical keyboards after menu navigation (canvas focus restored in `lock()`).
+- Tests: 14 story-flow browser checks (both entry paths, recap skip, all seven stage transitions, evidence idempotency, supply healing, quiet checkpoint, restore); 35/35 Node tests; production build clean.
+
+**Committed locally. Nothing was pushed.**
+
+---
+
+## Step 6 — Expanded weapons and ammunition ✅
+
+Commit: `12bee85` — `feat(combat): expand weapons and ammunition systems`
+
+- **Nine original weapons**: Kestrel AR-4, Vesper P-9, Hornet SM-7, Breacher SG-12 (8-pellet shotgun), Longbow DM-8 marksman, Vigil SR-50 sniper, Anvil LMG-30, Warden .40 sidearm, Talon CQC blade — full data contract (ammo type, headshot multiplier, falloff span/floor, moving vs aimed accuracy, movement penalty, sound radius), all behavioral.
+- Per-kind procedural weapon models (barrel length, stock, sight, blade) and per-kind synthesized audio profiles.
+- Melee: reach/cooldown, no ammunition; shotgun: pellet accumulation with steep falloff.
+- **Typed ammunition** with per-weapon reserve limits; `resupply(ammoType, amount)` fills matching weapons only; Level 2 supply caches typed (rifle/shell/marksman); the blade is always carried as the emergency fallback.
+- Loadout editor in mission selection (2 primary / 1 sidearm / 1 melee caps) driving in-mission equipment; Shift cycles the full equipped list once per press; dynamic HUD slot list; touch equip highlighting; checkpoints serialize all nine weapon states.
+- Fixed a real firing bug the checks exposed: quick semi-auto taps between simulation frames are queued instead of lost.
+- Tests: 5 new weapons Node tests (40 total); 28 weapon browser checks; 115 desktop-size checks chained (8 suites) + 54 at phone size; production build clean. Suite state isolation (`resetProgress`) and test-fixture correctness (aim-ray origin, resupply room math, loadout event ordering) fixed along the way.
+
+**Committed locally. Nothing was pushed.**
+
+---
+
+## Step 7 — Level 2 enemy squads and encounters ✅
+
+Commit: `a79adb0` — `feat(ai): add level-2 enemy squads and encounters`
+
+- `src/data/enemies.js`: seven archetypes (rifle, assault, sniper, shield, operator, heavy, commander) with behavior fields — health, speed, damage, fire intervals, spread, range, vision, hearing, frontal block, armor/weak point, glint telegraph, command radius, grenade flags.
+- `src/ai/EncounterManager.js`: authored-roster ownership — 30 stable IDs for Level 2 (12 rifle, 5 assault, 4 snipers, 3 shield, 3 operators, 2 heavies, 1 commander); staged activation by mission stage + trigger radius with a hard **≤10 fully-active budget** (dormant units are hidden records); `stageClear` per authored stage; squad communication with distance limits (commander radius 22 m, disabled relay → 10 m); grenade registry with a 2-active cap, 9 s per-unit cooldown, 1.1 s flight and radius blast; roster `snapshot()`/`restore()` by stable ID for checkpoints.
+- `Enemy`: archetype-driven stats, vision/hearing scaling, zone-aware damage (heavy armor on body shots, ×1.6 headshot weakness; shield frontal block bypassed by headshots), telegraphed sniper scope-glint (effect + audio cue), limited grenades that flush hidden players (telegraph beep → arc → blast with camera shake), closer-range assault pressing.
+- `BrokenDistrict` roster positioned per stage across all seven zones (entrance 2, residential 4, ambush 5, market 5, utility 4, command 8, extraction 2); Level 1 guards marked always-active (trigger 999) preserving coastal pacing.
+- Game integration: active-roster `game.enemies`, roster-based HUD/kill accounting, difficulty-scaled archetype damage/spread, `grenadeBlast`, `InstancedMesh`-safe unload; fixed a tick crash when returning to mission selection (unguarded encounter fields).
+- Real bugs fixed during testing: activation `unshift` reversed `game.enemies` order breaking detection fixtures; grenade cooldowns wiped on re-activation; stale dev-server transforms (server restarted).
+- Tests: 7 new encounter Node tests (47 total); 22 browser encounter checks (roster totals, budget across traversal, stage-clear advancement, glint, cooldown/cap, blast damage, live shield block, relay semantics, roster restore); full chained regression 137 desktop checks + 71 phone-size; production build clean.
+
+**Committed locally. Nothing was pushed.**
+
+---
+
+## Step 8 — Graphics and atmosphere (in progress)
+
+Planned: district-specific lighting/atmosphere (dusk sky, fog, exposure), emergency beacons, searchlights, flickering interiors, smoke columns, region audio ambience, quality-scaled effect budgets, disposal verification.

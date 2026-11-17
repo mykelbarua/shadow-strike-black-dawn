@@ -92,6 +92,7 @@ export class Game {
     this.navigation = new NavigationSystem(this.level);
     this.encounters = new EncounterManager(this, this.level.enemySpawns);
     this.enemies = [];
+    this.view.applyAtmosphere(this.level.atmosphere || {});
     this.weapons = new WeaponManager(this);
     this.flow = new MissionFlow(this); this.mission.setFlow(this.flow);
   }
@@ -131,6 +132,7 @@ export class Game {
     this.input.reset(); this.input.active = true; this.input.lock();
     this.audio.start().then(() => { if (!this.audio.available) this.ui.showToast('Audio unavailable. Visual combat cues remain active.'); });
     this.audio.setPaused(false);
+    this.audio.setAmbience(this.mission.id === 'broken-district' ? 'district' : 'harbor');
   }
   pause() {
     if (this.state !== 'playing' || this.ui.modalOpen) return;

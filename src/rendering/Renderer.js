@@ -45,6 +45,23 @@ export class Renderer {
     this.camera.far = settings.quality === 'low' ? 130 : 220;
     this.camera.updateProjectionMatrix();
     this.renderer.shadowMap.needsUpdate = true;
+    if (this.atmosphere) this.applyAtmosphere(this.atmosphere);
+  }
+  // Missions declare their own sky, fog, and lighting; the harbor defaults
+  // below keep the title scene unchanged.
+  applyAtmosphere(config = {}) {
+    this.atmosphere = config;
+    const scene = this.scene;
+    scene.background.set(config.sky ?? '#0d1c29');
+    if (config.fog) { scene.fog.color.set(config.fog.color ?? '#142936'); scene.fog.density = config.fog.density ?? 0.012; }
+    this.moon.color.set(config.sun?.color ?? '#bad8f2');
+    this.moon.intensity = config.sun?.intensity ?? 3.2;
+    this.moon.position.set(...(config.sun?.position ?? [-18, 35, 8]));
+    this.moon.target.position.set(...(config.sun?.target ?? [0, 0, -3]));
+    const hemi = scene.children.find(child => child.isHemisphereLight);
+    if (hemi && config.hemisphere) hemi.intensity = config.hemisphere;
+    this.renderer.toneMappingExposure = config.exposure ?? 1.3;
+    this.renderer.shadowMap.needsUpdate = true;
   }
   resize() {
     const width = window.innerWidth, height = window.innerHeight;

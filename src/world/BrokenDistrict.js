@@ -1,8 +1,15 @@
+import * as THREE from 'three';
 import { Level } from './Level.js';
 
 export class BrokenDistrict extends Level {
   constructor(scene) {
     super(scene);
+    // Late-afternoon dusk: warm low sun, denser warm haze, gentler exposure.
+    this.atmosphere = {
+      sky: '#223140', fog: { color: '#43444c', density: 0.0085 },
+      sun: { color: '#d9a86c', intensity: 2.4, position: [-42, 26, -58], target: [0, 0, -20] },
+      hemisphere: 1.9, exposure: 1.18,
+    };
     this.spawn = { x: 0, y: 0, z: 65 };
     this.exit = { x: 0, y: 0, z: -75 };
     this.bounds = { minX: -30, maxX: 30, minZ: -80, maxZ: 72 };
@@ -152,6 +159,84 @@ export class BrokenDistrict extends Level {
     for (let i = 0; i < 30; i++) skyline.push([-65 + i * 4.6, 7 + i % 6 * 2, -100 - i % 4 * 5, 4, 14 + i % 6 * 4, 6]);
     this.instances(this.dark, skyline);
     this.sun = this.box(-70, 40, -105, 6, 6, 1, this.lamp);
+    this.buildAtmosphere();
   }
-  update() {}
+  // District atmosphere: emergency beacons, sweeping searchlights, flickering
+  // interior lights, smoke columns over distant fires, drifting dust.
+  buildAtmosphere() {
+    this.beacons = [];
+    for (const [x, z] of [[-6, 22], [8, -30]]) {
+      this.box(x, 4.6, z, 0.24, 0.5, 0.24, this.steel);
+      const lens = this.box(x, 4.9, z, 0.3, 0.24, 0.3, this.rust);
+      const light = new THREE.PointLight('#ff5a3c', 0, 18, 2);
+      light.position.set(x, 5, z); this.group.add(light);
+      this.beacons.push({ lens, light });
+    }
+    this.searchlights = [];
+    for (const [x, z] of [[-26, -40], [26, 10]]) {
+      const light = new THREE.SpotLight('#cfe3f2', 260, 90, 0.16, 0.55, 1.6);
+      light.position.set(x, 26, z);
+      light.target.position.set(x + 6, 0, z + 10);
+      this.group.add(light, light.target);
+      this.searchlights.push({ light, target: light.target, seed: Math.random() * 10 });
+    }
+    this.flickers = [];
+    for (const [x, y, z, color] of [[-18, 3.4, 26, '#ffd9a0'], [0, 2.8, -59, '#cfe8d8'], [21.5, -0.6, -26, '#9fd8e8']]) {
+      const light = new THREE.PointLight(color, 14, 12, 2);
+      light.position.set(x, y, z); this.group.add(light);
+      this.flickers.push({ light, seed: Math.random() * 10 });
+    }
+    const smokeMaterial = new THREE.MeshBasicMaterial({ color: '#565b60', transparent: true, opacity: 0.16, depthWrite: false });
+    this.materials.push(smokeMaterial);
+    this.smokeGeometry = this.geometry(new THREE.PlaneGeometry(7, 7));
+    this.smoke = [];
+    for (let i = 0; i < 12; i++) {
+      const mesh = new THREE.Mesh(this.smokeGeometry, smokeMaterial);
+      mesh.position.set(-58 + i * 9 % 50 + 8, 10 + i * 3, -95 - i % 5 * 6);
+      mesh.rotation.y = i * 0.7;
+      this.group.add(mesh);
+      this.smoke.push({ mesh, speed: 0.5 + i % 3 * 0.25 });
+    }
+    const dustMaterial = new THREE.MeshBasicMaterial({ color: '#8d9aa5', transparent: true, opacity: 0.12, depthWrite: false });
+    this.materials.push(dustMaterial);
+    this.dust = [];
+    for (let i = 0; i < 24; i++) {
+      const mesh = new THREE.Mesh(this.smokeGeometry, dustMaterial);
+      mesh.scale.setScalar(0.12);
+      mesh.position.set((i * 7.3 % 52) - 26, 1 + i % 5, (i * 11.7 % 130) - 75);
+      this.group.add(mesh);
+      this.dust.push({ mesh, drift: 0.4 + i % 4 * 0.2 });
+    }
+  }
+  update(dt, time, quality) {
+    const active = quality !== 'low';
+    for (const [index, beacon] of this.beacons.entries()) {
+      const pulse = (Math.sin(time * 2.4 + index * 2.1) > 0.2 ? 1 : 0) * (active ? 1 : 0);
+      beacon.light.intensity = pulse * 22;
+      beacon.lens.material = pulse ? this.rust : this.dark;
+    }
+    for (const beam of this.searchlights) {
+      if (!active) { beam.light.intensity = 0; continue; }
+      beam.light.intensity = 260;
+      const sway = time * 0.14 + beam.seed;
+      beam.target.position.set(beam.light.position.x + Math.sin(sway) * 16, 0, beam.light.position.z + Math.cos(sway * 0.7) * 16);
+    }
+    for (const flicker of this.flickers) {
+      flicker.light.visible = active;
+      if (active) flicker.light.intensity = 9 + Math.max(0, Math.sin(time * 13 + flicker.seed)) * 7 * (Math.random() > 0.06 ? 1 : 0.2);
+    }
+    for (const column of this.smoke) {
+      column.mesh.visible = active;
+      column.mesh.position.y += column.speed * dt;
+      column.mesh.material.opacity = 0.16;
+      column.mesh.rotation.y += dt * 0.2;
+      if (column.mesh.position.y > 30) column.mesh.position.y = 8;
+    }
+    for (const mote of this.dust) {
+      mote.mesh.visible = active;
+      mote.mesh.position.x += Math.sin(time * 0.5 + mote.drift) * dt * 0.3;
+      mote.mesh.position.y -= mote.drift * dt * 0.5;
+      if (mote.mesh.position.y < 0.2) mote.mesh.position.y = 4 + mote.drift * 2;
+    }
+  }
 }

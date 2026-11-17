@@ -191,6 +191,39 @@ window.runEncountersIntegration = async () => {
   return results;
 };
 
+window.runAtmosphereIntegration = async () => {
+  const results = [], check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
+  const saved = game.saves.exportJSON();
+  resetProgress();
+  const harborFog = game.view.scene.fog.color.getHexString();
+  await game.startMission('broken-district'); beginBriefing(); window.advanceFrames(5);
+  const districtFog = game.view.scene.fog.color.getHexString();
+  check('district applies its own fog color', districtFog !== harborFog, `${harborFog} → ${districtFog}`);
+  check('district dusk exposure applied', game.view.renderer.toneMappingExposure === 1.18);
+  const beacon = game.level.beacons[0];
+  const beaconOn = beacon.light.intensity, beaconLater = (window.advanceFrames(30), beacon.light.intensity);
+  check('emergency beacons pulse', beaconOn !== beaconLater || beaconOn > 0, `${beaconOn} → ${beaconLater}`);
+  const beamTarget = game.level.searchlights[0].target.position.x;
+  window.advanceFrames(60);
+  check('searchlights sweep', game.level.searchlights[0].target.position.x !== beamTarget);
+  check('interior flickers installed', game.level.flickers.length === 3 && game.level.flickers.every(f => f.light.visible));
+  check('smoke columns bounded', game.level.smoke.length === 12 && game.level.smoke.every(c => c.mesh.position.y <= 30.5));
+  game.audio.setAmbience('district');
+  check('district ambience profile selected', game.audio.ambience === 'district');
+  game.audio.setAmbience('harbor');
+  check('harbor ambience profile restores', game.audio.ambience === 'harbor');
+  const lightsBefore = game.view.scene.children.filter(child => child.isLight).length;
+  game.showMissions(); window.advanceFrames(1);
+  const lightsAfter = game.view.scene.children.filter(child => child.isLight).length;
+  check('district lights dispose with the mission', lightsAfter < lightsBefore, `${lightsBefore} → ${lightsAfter}`);
+  await game.startMission('broken-district'); beginBriefing(); window.advanceFrames(1);
+  check('reloading the mission rebuilds atmosphere', game.level.beacons.length === 2 && game.view.scene.fog.color.getHexString() === districtFog);
+  game.saves.importJSON(saved);
+  await game.startMission('silent-landing'); beginBriefing(); game.menu();
+  check('atmosphere checks have no errors', errors.length === 0, errors.join('\n'));
+  return results;
+};
+
 window.runStoryFlowIntegration = async () => {
   const results = [], check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
   const saved = game.saves.exportJSON();
