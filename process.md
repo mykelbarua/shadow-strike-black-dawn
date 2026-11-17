@@ -142,6 +142,35 @@ Commit: `6ca7e94` — `feat(graphics): polish broken district atmosphere`
 
 ---
 
-## Step 9 — Full integration and regression fixes (in progress)
+## Step 9 — Full integration and regression fixes ✅
 
-Planned: complete playthroughs of both missions in both story orders, repeated mission switching, save migration, all weapons, all controls, map features, pause/checkpoint/game-over/completion, corrupted saves, simulated load failure, and a natural navigation pass.
+Commit: `6763744` — `fix(integration): stabilize level selection and level-2 gameplay`
+
+- New `runRegressionIntegration` browser suite (12 checks): **reverse completion order** (Level 2 first, Level 1 still completes); simulated mission-load failure (host scene that throws) recovering to mission selection with a visible error message and no leftover actors/markers; **natural input-driven walk** — arrow keys only, following the drawn route waypoints from insertion to Gate 03, staying in bounds (validated the harbor route is capsule-clear, correcting the drawn route off a barrier corner); legacy v0 save migration to v1; corrupted save recovery with byte-exact backup; district vs harbor draw-call observation (~850 calls district, within budget).
+- Full chained regression across **all eleven suites: 160 desktop-size checks** (regression 12, atmosphere 11, encounters 22, weapons 28, district 5, desktop 24, input 11, UI 15, story 14, mission 11, map 7) plus 71 checks at phone size — zero captured errors.
+- Real bug fixed by the regression pass: the district atmosphere leaked into Level 1 when returning through the menu (`applyAtmosphere({})` skipped fog reset) — fog/sun/exposure defaults are now restored explicitly.
+- Test-fixture corrections only (no game-code changes): roster-based kill loops replacing active-only loops, extraction teleport in the reverse-order path, walk waypoint alignment.
+
+**Committed locally. Nothing was pushed.**
+
+---
+
+## Step 10 — Production validation and documentation ✅
+
+Commit: this one — `docs(release): document level-2 local build and controls`
+
+- README rewritten for v0.3.0: mission selection and both operations, revised controls table with remappable bindings and reserved bindings disclosure, mobile map/route controls, navigation system, enemy archetypes, save system, project structure, hosting/deployment notes (local-only push state called out), and an updated limitations list.
+- VALIDATION.md gained the full Level 2 record: per-step commit/suite table, final totals, the eleven gameplay bugs found and fixed during development, and the environment-limitation statement.
+- `package.json` version 0.2.0 → **0.3.0** (lockfile updated); build bar updated to match.
+- Production verification (vite preview): clean startup, menu → mission selection → **Start Mission 1 and Start Mission 2 each reached `playing` through real UI clicks**, the on-demand `BrokenDistrict` chunk and all bundles returned **HTTP 200 from relative `/assets/` paths**, zero captured errors/warnings, and no CDN/localhost runtime URLs. Read-only production diagnostics prevent scripted gameplay injection by design.
+- Final verification totals for the whole task: **47/47 Node tests** and **171 browser checks** chained across 11 suites (160 at 1280×720, 71 at phone size), all passing with zero console errors.
+
+**Committed locally. Nothing was pushed.**
+
+---
+
+## Final status
+
+- Eleven local commits on `feat/broken-district-local` (Steps 1–10, listed above).
+- Both levels playable from mission selection in any order; nothing locked; nothing pushed.
+- Outstanding: physical-device/foreground-browser playtesting (FPS, pointer lock, multitouch feel), Levels 3–5 campaign work, melee/flashlight implementations for their reserved bindings.

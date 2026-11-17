@@ -1,4 +1,52 @@
-# Validation record — 2026-11-17
+# Validation record
+
+## Level 2 development record — 2026-11-18
+
+Scope: Levels 1–2 as delivered by the ten-step Broken District plan. Per-step procedure: [process.md](process.md).
+
+### Step results (local commits on `feat/broken-district-local`)
+
+| Step | Commit | Suite evidence |
+| --- | --- | --- |
+| 0 Baseline | — (no commit) | 15 Node tests, 24/24 desktop, 15/15 UI, 43/43 mobile, clean build |
+| 1 Controls | `8cb5b26` | 21 Node tests; 11 input checks; desktop/UI/mobile regressions |
+| 2 Missions | `0d80707` | 32 Node tests; 10 mission-lifecycle checks |
+| 3 Navigation | `b96e38e` | 32 Node tests; 7 map checks |
+| 4 District | `cac7961` | 35 Node tests; 5 traversal checks |
+| 5 Story | `46d21bd` | 35 Node tests; 14 story-flow checks |
+| 6 Weapons | `12bee85` | 40 Node tests; 28 weapon checks |
+| 7 Encounters | `a79adb0` | 47 Node tests; 22 encounter checks |
+| 8 Atmosphere | `6ca7e94` | 47 Node tests; 11 atmosphere checks |
+| 9 Integration | `6763744` | 47 Node tests; 12 regression checks; 160-check chained run |
+| 10 Release | this commit | production build + preview verification below |
+
+### Final totals
+
+- **47/47 Node tests** (collision/traversal, weapons, enemies/encounters, saves/migration, input bindings, joystick math).
+- **171 browser integration checks chained** across 11 suites on a single page load (regression 12, atmosphere 11, encounters 22, weapons 28, district 5, desktop 24, input 11, UI 15, story 14, mission 11, map 7), plus 71 at phone size (mobile 49, encounters 22) — zero captured errors/warnings.
+- Production build clean; both missions verified in the production preview with all assets HTTP 200 from relative paths and no CDN/localhost runtime URLs (see below).
+
+### Bugs found and fixed during Level 2 development
+
+1. Strict-mode assignment to getter-only mission properties (would crash on reset).
+2. Hybrid-device input death: menu focus on a hidden button blocked physical keyboards after menu navigation on touch devices.
+3. Teammate AI stuck detection fixture: stationary-path handling after grid-cache rewrite.
+4. Tunnel entrance intersected a building wall (relocated; re-tested).
+5. Quick semi-auto taps between simulation frames were dropped (queued fire edges).
+6. Map route timer served stale guidance after mission unload (timer reset on clear).
+7. Activation `unshift` reversed `game.enemies`, breaking fixture assumptions and deactivation order.
+8. Grenade cooldowns wiped when a dormant unit re-activated.
+9. Returning to mission selection crashed the next frame (`encounters` dereferenced while unloaded).
+10. District atmosphere (fog/sun/exposure) leaked into Level 1 through the menu path (`applyAtmosphere({})` skipped fog reset).
+11. Drawn harbor route clipped a barrier corner with the player capsule (route corrected; verified by the natural walk).
+
+### Environment limitations (unchanged in kind)
+
+The embedded test browser reports `document.hidden === true` with no automatic animation frames, so suites use a deterministic frame driver over the real game classes with synthetic pointer/keyboard events; native pointer lock was unavailable. That makes the harness strong regression coverage but does **not** establish: sustained FPS on real hardware (60 Medium / 30 Low remain targets), physical iOS/Android multitouch, native pointer lock feel, subjective audio/visual acceptance, or a full human playthrough's pacing (the 15–25 min Level 2 estimate is a design figure, not a measured one). Real-device and foreground-browser playtesting remain outstanding.
+
+---
+
+## Historical: Phase 1–2 record — 2026-11-17
 
 Scope: Phase 1 technical foundation and Phase 2 combat slice only.
 
