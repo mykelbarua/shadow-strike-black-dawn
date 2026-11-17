@@ -171,6 +171,32 @@ Commit: this one — `docs(release): document level-2 local build and controls`
 
 ## Final status
 
-- Eleven local commits on `feat/broken-district-local` (Steps 1–10, listed above).
+- Twelve local commits on `feat/broken-district-local` (Steps 1–10 plus the freeze-diagnostics fix below).
 - Both levels playable from mission selection in any order; nothing locked; nothing pushed.
 - Outstanding: physical-device/foreground-browser playtesting (FPS, pointer lock, multitouch feel), Levels 3–5 campaign work, melee/flashlight implementations for their reserved bindings.
+
+---
+
+## Post-delivery fix — reported "freeze when starting a mission" — 2026-11-18
+
+Commit: `6e774b4` — `fix(ui): mark the test harness clearly and auto-pause stalled render loops`
+
+**Report:** the user saw a frozen screen (nothing moving) with sound continuing when starting either level.
+
+**Investigation on the real page (not the harness):**
+- Added a dev-only debug hook (`import.meta.env.DEV` gated) exposing the live game and a manual frame pump.
+- Manual pump of 5 frames after mission start: state `playing`, elapsed advancing, pointer lock granted, 299 draw calls, zero errors.
+- Long-play stress: 600 frames of combat with input, firing, damage, 6 active enemies, district atmosphere — zero errors.
+- Frame-delivery measurement: requestAnimationFrame delivers ~32 fps in the foreground embedded pane.
+
+**Root cause:** the user was playing on `tests/browser.html` — the automated test harness (I had pointed them there for running checks). That page replaces the browser's frame loop with a manual driver used by the test suites; without a suite actively pumping frames, nothing animates — while the audio engine, which starts independently with the mission, keeps playing. The symptom (frozen first gameplay frame + live sound) matches exactly, on both levels.
+
+**Fixes:**
+1. `tests/browser.html` now shows an unmissable banner: "AUTOMATED TEST HARNESS — the game does not animate on this page" with a link to the root URL.
+2. Added a render-loop watchdog (production too): if the game is playing but no frame has been delivered for 2.5 s — background-tab throttling without a clean visibilitychange — the game auto-pauses with a toast explaining why, so returning to the tab shows a clean Resume screen instead of an apparently frozen frame.
+3. Dev-only debug hook added to `main.js` (excluded from production builds) enabling real-page loop diagnostics.
+4. Cleaned up 31 accumulated test tabs; left a single clean game tab at the root URL.
+
+**Verification:** all 160 desktop-size checks still pass with the banner and watchdog (the watchdog is inert in the deterministic harness via a flag); manual pump and long-play probes remain clean; production build clean.
+
+**Committed locally. Nothing was pushed.**
