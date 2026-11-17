@@ -40,7 +40,7 @@ export class Player {
     const side = (actionDown(input, 'right') ? 1 : 0) - (actionDown(input, 'left') ? 1 : 0) + (input.moveX || 0);
     const moving = forward !== 0 || side !== 0;
     this.sprinting = moving && (actionDown(input, 'sprint') || input.touchSprint) && !this.aiming && !this.crouched && this.stamina > 1;
-    let speed = this.sprinting ? 6.4 : this.crouched ? 1.7 : this.aiming ? 2.0 : 3.7;
+    let speed = (this.sprinting ? 6.4 : this.crouched ? 1.7 : this.aiming ? 2.0 : 3.7) * (this.speedPenalty ?? 1);
     this.stamina = THREE.MathUtils.clamp(this.stamina + dt * (this.sprinting ? -18 : 13), 0, 100);
     if (this.stamina < 1) this.sprinting = false;
     const normal = Math.max(1, Math.hypot(forward, side));

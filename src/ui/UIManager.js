@@ -30,7 +30,7 @@ export class UIManager {
         <div class="detection"><div class="detection-label" data-hud="alertLabel">UNDETECTED</div><div class="detection-track"><i data-hud="alertBar"></i></div></div>
         <div class="interaction" data-hud="interaction" hidden></div>
         <div class="vitals"><div class="vitals-heading"><span>VALE</span><b data-hud="stance">STANDING</b></div><div class="health-row"><span>+</span><strong data-hud="health">100</strong><small>VITALS</small></div><div class="health-track"><i data-hud="healthBar"></i></div><div class="secondary-vital"><span>ARMOR <b data-hud="armor">75</b></span><div><i data-hud="armorBar"></i></div></div><div class="secondary-vital stamina"><span>STAMINA</span><div><i data-hud="staminaBar"></i></div></div></div>
-        <div class="weapon-hud"><div class="weapon-name" data-hud="weaponName">KESTREL AR-4</div><div class="ammo"><strong data-hud="ammo">30</strong><span>/ <b data-hud="reserve">150</b></span><small data-hud="fireMode">AUTO</small></div><div class="reload-track" data-hud="reloadTrack" hidden><i data-hud="reloadBar"></i><span>RELOADING</span></div><div class="weapon-slots"><span data-hud="slot0">1 &nbsp; AR-4</span><span data-hud="slot1">2 &nbsp; P-9</span></div></div>
+        <div class="weapon-hud"><div class="weapon-name" data-hud="weaponName">KESTREL AR-4</div><div class="ammo"><strong data-hud="ammo">30</strong><span>/ <b data-hud="reserve">150</b></span><small data-hud="fireMode">AUTO</small></div><div class="reload-track" data-hud="reloadTrack" hidden><i data-hud="reloadBar"></i><span>RELOADING</span></div><div class="weapon-slots" data-hud="weaponSlots"></div></div>
         <div class="control-hint">ARROWS MOVE · TAB FIRE · SHIFT WEAPON · X SPRINT · RMB AIM</div>
       </section>
       <section class="overlay screen" data-screen="briefing" hidden><div class="overlay-card result-card"><div class="eyebrow" data-briefing-kicker>MISSION BRIEFING</div><h2 data-briefing-title>OPERATION</h2><p data-briefing-copy></p><button class="primary" data-action="begin-mission">BEGIN OPERATION <b>↗</b></button><button class="text-button" data-action="skip-recap">SKIP RECAP <span>↗</span></button><button class="text-button" data-action="mission-select">MISSION SELECTION <span>↗</span></button></div></section>
@@ -165,7 +165,11 @@ export class UIManager {
     r.healthBar.style.width = `${data.health}%`; r.armorBar.style.width = `${data.armor}%`; r.staminaBar.style.width = `${data.stamina}%`;
     text('stance', data.crouched ? 'CROUCHED' : data.sprinting ? 'SPRINTING' : 'STANDING');
     text('weaponName', data.weaponName.toUpperCase()); text('ammo', String(data.ammo).padStart(2, '0')); text('reserve', data.reserve); text('fireMode', data.fireMode);
-    r.slot0.classList.toggle('selected', data.weaponSlot === 0); r.slot1.classList.toggle('selected', data.weaponSlot === 1);
+    const slotKey = `${(data.weaponSlots || []).map(slot => slot.id).join(',')}|${data.weaponSlot}`;
+    if (slotKey !== this.slotKey) {
+      this.slotKey = slotKey;
+      r.weaponSlots.innerHTML = (data.weaponSlots || []).map((slot, index) => `<span class="${index === data.weaponSlot ? 'selected' : ''}">${index + 1} &nbsp; ${slot.short}</span>`).join('');
+    }
     r.reticle.classList.toggle('aiming', data.aiming);
     r.reloadTrack.hidden = data.reloadProgress < 0; r.reloadBar.style.width = `${Math.max(0, data.reloadProgress) * 100}%`;
     text('remaining', data.kills === data.total ? 'Reach the north gate to extract' : `${data.total - data.kills} guards remaining`);

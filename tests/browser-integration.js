@@ -10,10 +10,110 @@ const game = new Game(document.querySelector('#game'), document.querySelector('#
 document.querySelector('#boot').remove();
 window.shadowStrike = { snapshot: () => ({ ...game.snapshot(), errors: [...errors] }), game };
 const beginBriefing = () => { game.ui.root.querySelector('[data-action="begin-mission"]')?.click(); window.advanceFrames(1); };
+// Suites share one origin's localStorage; normalize progress to factory defaults
+// so completion records and loadout toggles from other suites cannot leak in.
+const resetProgress = () => {
+  game.saves.value = JSON.parse(JSON.stringify(game.saves.default));
+  game.saves.persist();
+};
+
+window.runWeaponsIntegration = async () => {
+  const results = [], check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
+  resetProgress();
+  const saved = game.saves.exportJSON();
+  await game.startMission('silent-landing'); beginBriefing(); window.advanceFrames(1);
+  // First-person aiming fixture: the reticle ray leaves the eye, not the shoulder.
+  game.camera.firstPerson = true; game.input.aim = true; game.camera.pitch = -0.05;
+  window.advanceFrames(1);
+  game.weapons.equipped = game.weapons.states.map((state, index) => index);
+  const enemy = game.enemies[0], states = game.weapons.states;
+  const breacherDamage = { value: 0 };
+  for (const [slot, state] of states.entries()) {
+    game.weapons.slot = slot;
+    game.player.model.setWeapon(state.definition.kind);
+    enemy.position.set(0, 0, state.definition.melee ? 21.3 : 7); enemy.updateBox();
+    enemy.health = 100;
+    state.cooldown = 0; state.reloadTime = 0;
+    const ammoBefore = state.ammo;
+    const fired = state.fire();
+    game.weapons.shoot();
+    const damaged = 100 - enemy.health;
+    check(`${state.definition.name} damages a guard`, fired && damaged > 0, `damage=${damaged.toFixed(1)}`);
+    check(`${state.definition.name} consumes ammunition`, state.definition.melee ? state.ammo === ammoBefore : state.ammo === ammoBefore - 1);
+    if (state.definition.id === 'breacher') breacherDamage.value = damaged;
+  }
+  check('shotgun pellets stack damage', breacherDamage.value > 11, `breacher=${breacherDamage.value.toFixed(1)}`);
+  // Cycle the entire equipped list once per Shift press.
+  game.weapons.slot = 0;
+  for (let i = 0; i < game.weapons.equipped.length; i++) { game.input.pressAction('cycleWeapon'); window.advanceFrames(1); }
+  check('Shift cycles the full equipped list', game.weapons.slot === 0, `slot=${game.weapons.slot}`);
+  // Typed resupply fills matching reserves within their limits only.
+  const breacher = states.find(state => state.definition.id === 'breacher');
+  const vigil = states.find(state => state.definition.id === 'vigil');
+  breacher.reserve = 34; states[0].reserve = 30; vigil.reserve = 15;
+  const shells = game.weapons.resupply('shell', 20), rifleRounds = game.weapons.resupply('rifle', 500), sniperRounds = game.weapons.resupply('sniper', 10);
+  check('shell resupply fills to the shell limit', shells === 2 && breacher.reserve === 36);
+  check('rifle resupply respects the rifle limit', rifleRounds === 120 && states[0].reserve === 150);
+  check('sniper resupply absorbs only its request', sniperRounds === 10 && vigil.reserve === 25);
+  // Checkpoint serialization of every gun state.
+  for (const [index, state] of states.entries()) {
+    if (state.definition.melee) continue;
+    state.ammo = Math.max(1, index % 5); state.reserve = 10 + index; state.modeIndex = index % state.definition.fireModes.length;
+  }
+  game.saves.setCheckpoint('silent-landing', game.flow.snapshot());
+  for (const state of states) if (!state.definition.melee) state.ammo = 0;
+  game.flow.restore(game.saves.value.missions['silent-landing'].checkpoint);
+  const restored = states.every((state, index) => state.definition.melee || (state.ammo === Math.max(1, index % 5) && state.reserve === 10 + index));
+  check('checkpoints preserve every weapon state', restored);
+  // Movement penalty is behavioral.
+  game.camera.firstPerson = false; game.input.aim = false; game.camera.pitch = -0.03;
+  const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+  const walkDistance = gunId => {
+    game.start(); window.advanceFrames(1);
+    game.weapons.equipped = [states.findIndex(state => state.definition.id === gunId)];
+    game.weapons.slot = 0;
+    game.player.position.set(0, 0, 22);
+    key('ArrowUp', true);
+    const from = game.player.position.z;
+    for (let i = 0; i < 30; i++) window.advanceFrames(1);
+    key('ArrowUp', false);
+    return from - game.player.position.z;
+  };
+  const heavy = walkDistance('anvil');
+  const light = walkDistance('vesper');
+  check('heavy weapons slow movement', heavy < light, `heavy=${heavy.toFixed(2)} light=${light.toFixed(2)}`);
+  // HUD slot count follows the equipped list.
+  game.weapons.equipped = [0, 1, 8]; game.weapons.slot = 0;
+  window.advanceFrames(2);
+  check('HUD renders one slot per equipped weapon', game.ui.refs.weaponSlots.children.length === 3, `children=${game.ui.refs.weaponSlots.children.length}`);
+  // Loadout caps enforce themselves one toggle at a time, like real input.
+  game.showMissions(); window.advanceFrames(1);
+  const card = game.selection.element.querySelector('article');
+  const boxes = [...card.querySelectorAll('[data-loadout]')];
+  const change = id => {
+    const box = boxes.find(candidate => candidate.dataset.loadout === id);
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    return box.checked;
+  };
+  for (const box of boxes) box.checked = false;
+  for (const box of boxes) box.dispatchEvent(new Event('change', { bubbles: true }));
+  boxes.find(candidate => candidate.dataset.loadout === 'kestrel').checked = true;
+  boxes.find(candidate => candidate.dataset.loadout === 'hornet').checked = true;
+  change('kestrel'); change('hornet');
+  boxes.find(candidate => candidate.dataset.loadout === 'breacher').checked = true;
+  const overCap = !change('breacher') && (() => { boxes.find(candidate => candidate.dataset.loadout === 'vigil').checked = true; return !change('vigil'); })();
+  const loadout = game.saves.value.missions['silent-landing'].loadout;
+  check('loadout picker enforces slot caps', overCap && loadout.filter(id => ['kestrel', 'hornet'].includes(id)).length === 2 && !loadout.includes('vigil') && !loadout.includes('breacher'), loadout.join(','));
+  game.saves.importJSON(saved);
+  await game.startMission('silent-landing'); beginBriefing(); game.menu();
+  check('weapon systems have no errors', errors.length === 0, errors.join('\n'));
+  return results;
+};
 
 window.runStoryFlowIntegration = async () => {
   const results = [], check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
   const saved = game.saves.exportJSON();
+  resetProgress();
   game.saves.setMission('silent-landing', { completed: false, checkpoint: null });
   game.saves.setMission('broken-district', { completed: false, checkpoint: null });
   await game.startMission('broken-district', 'normal'); beginBriefing(); window.advanceFrames(1);
@@ -60,12 +160,13 @@ window.runStoryFlowIntegration = async () => {
     && Math.abs(game.player.position.x - checkpoint.player.x) < 1 && Math.abs(game.player.position.z - checkpoint.player.z) < 1
     && game.flow.evidence.includes('helios-manifest'));
   game.saves.importJSON(saved);
-  game.showMissions();
+  await game.startMission('silent-landing'); beginBriefing(); game.menu();
   check('story flow has no errors', errors.length === 0, errors.join('\n'));
   return results;
 };
 
 window.runDistrictTraversal = async () => {
+  resetProgress();
   await game.startMission('broken-district'); beginBriefing(); window.advanceFrames(1);
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   game.input.setTouchMode(true);
@@ -86,6 +187,7 @@ window.runDistrictTraversal = async () => {
 };
 
 window.runMapIntegration = async () => {
+  resetProgress();
   await game.startMission('silent-landing'); beginBriefing(); window.advanceFrames(1);
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   game.input.pressAction('map'); window.advanceFrames(1);
@@ -107,6 +209,7 @@ window.runMapIntegration = async () => {
 window.runMissionIntegration = async () => {
   const results = [];
   const check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  resetProgress();
   const saved = game.saves.exportJSON();
   game.showMissions(); window.advanceFrames(1);
   check('two missions available without completion', game.selection.element.querySelectorAll('[data-start-mission]').length === 2);
@@ -231,6 +334,7 @@ window.runMobileIntegration = () => {
 window.runInputIntegration = () => {
   const results = [];
   const check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  resetProgress();
   const emit = (code, type = 'keydown', options = {}) => {
     const event = new KeyboardEvent(type, { code, bubbles: true, cancelable: true, ...options });
     window.dispatchEvent(event); return event;
@@ -265,6 +369,7 @@ window.runInputIntegration = () => {
 window.runIntegration = () => {
   const results = [];
   const check = (name, condition, details = '') => { results.push({ name, pass: Boolean(condition), details }); };
+  resetProgress();
   const key = (code, down = true) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
   const tap = code => { key(code); window.advanceFrames(1); key(code, false); };
   const render = game.view.render.bind(game.view);

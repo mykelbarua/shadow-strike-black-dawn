@@ -74,10 +74,22 @@ export class AudioManager {
     this.nodes.add(source);
     source.onended = () => { this.nodes.delete(source); source.disconnect(); filter.disconnect(); envelope.disconnect(); panner.disconnect(); };
   }
-  shot(pistol = false, distance = 0, pan = 0) {
+  shot(profile = 'rifle', distance = 0, pan = 0) {
+    if (typeof profile === 'boolean') profile = profile ? 'pistol' : 'rifle';
     const volume = 1 / (1 + distance * 0.055);
-    this.noise(pistol ? 0.16 : 0.2, 1.8 * volume, 650, pan);
-    this.tone(pistol ? 170 : 130, 0.16, 0.27 * volume, 'triangle', 45, pan);
+    const profiles = {
+      rifle: { dur: 0.2, gain: 1.8, hp: 650, tone: [130, 0.16, 0.27, 'triangle', 45] },
+      pistol: { dur: 0.16, gain: 1.6, hp: 750, tone: [170, 0.14, 0.24, 'triangle', 55] },
+      smg: { dur: 0.13, gain: 1.4, hp: 800, tone: [200, 0.11, 0.2, 'triangle', 70] },
+      shotgun: { dur: 0.3, gain: 2.2, hp: 420, tone: [90, 0.24, 0.3, 'triangle', 35] },
+      marksman: { dur: 0.22, gain: 1.9, hp: 700, tone: [110, 0.18, 0.28, 'triangle', 40] },
+      sniper: { dur: 0.34, gain: 2.3, hp: 500, tone: [75, 0.28, 0.3, 'triangle', 30] },
+      lmg: { dur: 0.18, gain: 1.7, hp: 600, tone: [100, 0.15, 0.26, 'triangle', 40] },
+      melee: { dur: 0.09, gain: 0.5, hp: 1200, tone: [300, 0.08, 0.08, 'sine', 140] },
+    };
+    const p = profiles[profile] || profiles.rifle;
+    this.noise(p.dur, p.gain * volume, p.hp, pan);
+    this.tone(p.tone[0], p.tone[1], p.tone[2] * volume, p.tone[3], p.tone[4], pan);
   }
   reload() { this.noise(0.12, 0.65, 2300); this.tone(360, 0.06, 0.06, 'square', 180); }
   step(sprint = false) { this.noise(0.065, sprint ? 0.3 : 0.18, 500); this.tone(70, 0.06, 0.04, 'triangle', 40); }

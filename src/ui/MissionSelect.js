@@ -1,4 +1,8 @@
 import { MISSIONS, DIFFICULTIES } from '../data/missions.js';
+import { WEAPONS } from '../data/weapons.js';
+
+const LOADOUT_CAPS = { primary: 2, Pistol: 1, Melee: 1 };
+const loadoutSlot = weapon => (weapon.category === 'Pistol' ? 'Pistol' : weapon.category === 'Melee' ? 'Melee' : 'primary');
 
 export class MissionSelect {
   constructor(root, { onStart, onBack, onExport, onImport }, saves) {
@@ -20,12 +24,29 @@ export class MissionSelect {
       const card = button.closest('article');
       onStart(button.dataset.startMission, card.querySelector('select').value);
     });
+    // Loadout edits enforce the two-primary / sidearm / melee slot caps.
+    this.element.addEventListener('change', event => {
+      const input = event.target.closest('[data-loadout]'); if (!input) return;
+      const card = input.closest('article');
+      const id = card.dataset.missionId;
+      const selected = [...card.querySelectorAll('[data-loadout]:checked')].map(box => box.dataset.loadout);
+      const chosen = WEAPONS.filter(weapon => selected.includes(weapon.id));
+      const counts = { primary: 0, Pistol: 0, Melee: 0 };
+      for (const weapon of chosen) counts[loadoutSlot(weapon)]++;
+      if (counts.primary > LOADOUT_CAPS.primary || counts.Pistol > LOADOUT_CAPS.Pistol || counts.Melee > LOADOUT_CAPS.Melee) {
+        input.checked = false;
+        this.element.querySelector('.save-notice').textContent = 'Loadout limit: 2 primary weapons, 1 sidearm, 1 melee weapon.';
+        return;
+      }
+      this.element.querySelector('.save-notice').textContent = '';
+      this.saves.setMission(id, { loadout: WEAPONS.filter(weapon => selected.includes(weapon.id)).map(weapon => weapon.id) });
+    });
     this.render();
   }
   render() {
     this.element.querySelector('.mission-cards').innerHTML = MISSIONS.map(mission => {
       const progress = this.saves.value.missions[mission.id];
-      return `<article><div class="eyebrow">LEVEL ${mission.number} <span>${progress.completed ? 'COMPLETED' : 'AVAILABLE'}</span></div><h3>${mission.title}</h3><p>${mission.description}</p><dl><dt>LOCATION</dt><dd>${mission.location}</dd><dt>ESTIMATE</dt><dd>${mission.duration}</dd><dt>RECOMMENDED</dt><dd>${mission.recommended}</dd><dt>RECORD</dt><dd>${progress.bestTime ? `${Math.floor(progress.bestTime / 60)}m ${Math.floor(progress.bestTime % 60)}s` : 'No completion recorded'}</dd><dt>EVIDENCE</dt><dd>${progress.evidence.length} / ${mission.evidenceTotal}</dd></dl><label>Difficulty<select aria-label="${mission.title} difficulty">${Object.entries(DIFFICULTIES).map(([id, difficulty]) => `<option value="${id}" ${id === progress.difficulty ? 'selected' : ''}>${difficulty.name}</option>`).join('')}</select></label><button class="primary" data-start-mission="${mission.id}">Start Mission ${mission.number} <b>↗</b></button></article>`;
+      return `<article data-mission-id="${mission.id}"><div class="eyebrow">LEVEL ${mission.number} <span>${progress.completed ? 'COMPLETED' : 'AVAILABLE'}</span></div><h3>${mission.title}</h3><p>${mission.description}</p><dl><dt>LOCATION</dt><dd>${mission.location}</dd><dt>ESTIMATE</dt><dd>${mission.duration}</dd><dt>RECOMMENDED</dt><dd>${mission.recommended}</dd><dt>RECORD</dt><dd>${progress.bestTime ? `${Math.floor(progress.bestTime / 60)}m ${Math.floor(progress.bestTime % 60)}s` : 'No completion recorded'}</dd><dt>EVIDENCE</dt><dd>${progress.evidence.length} / ${mission.evidenceTotal}</dd></dl><label>Difficulty<select aria-label="${mission.title} difficulty">${Object.entries(DIFFICULTIES).map(([id, difficulty]) => `<option value="${id}" ${id === progress.difficulty ? 'selected' : ''}>${difficulty.name}</option>`).join('')}</select></label><div class="loadout-picker">${WEAPONS.map(weapon => `<label class="loadout-item"><input type="checkbox" data-loadout="${weapon.id}" ${progress.loadout.includes(weapon.id) ? 'checked' : ''}><span>${weapon.short}</span></label>`).join('')}</div><button class="primary" data-start-mission="${mission.id}">Start Mission ${mission.number} <b>↗</b></button></article>`;
     }).join('');
   }
 }

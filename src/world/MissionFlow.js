@@ -17,9 +17,9 @@ const ITEMS = [
   { id: 'market-recording', type: 'evidence', label: 'Recover evacuation recording', x: 17, y: 0, z: 0, text: 'CIVIL RECORDING: They took the clinic files first. They told us to leave our radios.' },
   { id: 'helios-manifest', type: 'intel', label: 'Recover Helios manifest', x: 0, y: 0, z: -59, text: 'HELIOS TRIAL LOG: district cleared under command authority. Core resonance tests moved to the subterranean transfer network.' },
   { id: 'relay-alarm', type: 'alarm', label: 'Disable Dominion alarm relay', x: -8, y: 0, z: -47 },
-  { id: 'residential-supply', type: 'supply', label: 'Search residential emergency supplies', x: -7, y: 0, z: 31 },
-  { id: 'market-supply', type: 'supply', label: 'Search market medical/ammo cache', x: 12, y: 0, z: 11 },
-  { id: 'command-supply', type: 'supply', label: 'Search command approach supplies', x: 4, y: 0, z: -43 },
+  { id: 'residential-supply', type: 'supply', label: 'Search residential emergency supplies', x: -7, y: 0, z: 31, ammoType: 'rifle', ammoAmount: 45 },
+  { id: 'market-supply', type: 'supply', label: 'Search market medical/ammo cache', x: 12, y: 0, z: 11, ammoType: 'shell', ammoAmount: 8 },
+  { id: 'command-supply', type: 'supply', label: 'Search command approach supplies', x: 4, y: 0, z: -43, ammoType: 'marksman', ammoAmount: 12 },
 ];
 
 export class MissionFlow {
@@ -101,9 +101,8 @@ export class MissionFlow {
     } else if (item.type === 'alarm') { this.flags[item.id] = true; this.flags.alarmDisabled = true; this.alarm = false; g.ui.showToast('Alarm relay disabled. No further squad calls through this post.'); }
     else if (item.type === 'supply') {
       this.pickups.push(item.id); pHeal(g.player);
-      if (g.weapons.resupply) g.weapons.resupply(item.ammoType || 'rifle', 50);
-      else g.weapons.states[0].reserve = Math.min(150, g.weapons.states[0].reserve + 50);
-      g.ui.showToast('Cache: medical supplies restore 35 health; rifle ammunition recovered.');
+      const absorbed = g.weapons.resupply(item.ammoType, item.ammoAmount);
+      g.ui.showToast(absorbed ? `Cache: vitals restored · ${absorbed} ${item.ammoType} rounds recovered.` : 'Cache: vitals restored. No carried weapon uses its ammunition.', 3.5);
     }
     if (item.mesh) item.mesh.visible = false;
   }

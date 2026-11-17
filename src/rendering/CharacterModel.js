@@ -80,6 +80,10 @@ export class CharacterModel {
     this.muzzle = new THREE.Object3D();
     this.muzzle.position.set(0, 0.025, -0.7);
     this.weapon.add(this.muzzle);
+    this.blade = part(this.weapon, 0, 0.02, -0.42, 0.045, 0.11, 0.5, weaponMat);
+    this.blade.visible = false;
+    this.guard = part(this.weapon, 0, 0.02, -0.16, 0.12, 0.05, 0.05, dark);
+    this.guard.visible = false;
     // Merge rigid pieces per material while retaining the articulated groups.
     for (const parent of [this.body, ...this.legs, ...this.arms]) {
       const batches = new Map();
@@ -102,13 +106,28 @@ export class CharacterModel {
     }
     this.recoil = 0;
   }
-  setWeapon(slot) {
-    this.weapon.scale.setScalar(slot === 1 ? 0.75 : 1);
-    this.barrel.visible = slot !== 1;
-    this.stock.visible = slot !== 1;
-    this.sight.visible = slot !== 1;
-    this.magazine.scale.y = slot === 1 ? 0.1 : 0.22;
-    this.muzzle.position.z = slot === 1 ? -0.4 : -0.7;
+  setWeapon(kind) {
+    const configs = {
+      rifle: { scale: 1, barrel: true, stock: true, sight: true, mag: 0.22, barrelZ: 0.3 },
+      pistol: { scale: 0.75, barrel: false, stock: false, sight: false, mag: 0.1, barrelZ: 0.16 },
+      smg: { scale: 0.8, barrel: true, stock: false, sight: true, mag: 0.2, barrelZ: 0.2 },
+      shotgun: { scale: 1.02, barrel: true, stock: true, sight: false, mag: 0.14, barrelZ: 0.34 },
+      marksman: { scale: 1.08, barrel: true, stock: true, sight: true, mag: 0.16, barrelZ: 0.42 },
+      sniper: { scale: 1.12, barrel: true, stock: true, sight: true, mag: 0.12, barrelZ: 0.5 },
+      lmg: { scale: 1.05, barrel: true, stock: true, sight: false, mag: 0.3, barrelZ: 0.3 },
+      melee: { scale: 1, barrel: false, stock: false, sight: false, mag: 0, barrelZ: 0.16 },
+    };
+    const config = configs[kind] || configs.rifle;
+    const melee = kind === 'melee';
+    this.weapon.scale.setScalar(config.scale);
+    this.barrel.visible = config.barrel;
+    this.stock.visible = config.stock;
+    this.sight.visible = config.sight;
+    this.magazine.scale.y = config.mag;
+    this.blade.visible = melee;
+    this.guard.visible = melee;
+    this.barrel.scale.z = config.barrelZ;
+    this.muzzle.position.z = melee ? -0.7 : -0.52 - config.barrelZ / 2 - 0.03;
   }
   animate(dt, time, speed, crouched, aiming, reloading = false) {
     const stride = Math.sin(time * (speed > 4 ? 13 : 9));

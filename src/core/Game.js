@@ -207,6 +207,7 @@ export class Game {
     this.map.update(dt);
     if (this.state === 'playing') {
       this.elapsed += dt;
+      this.player.speedPenalty = 1 - (this.weapons.current.definition.movementPenalty || 0);
       this.player.update(dt, this.input, this.camera, this.time);
       this.camera.update(dt, this.input, this.player, this.settings.value);
       this.weapons.update(dt);
@@ -231,6 +232,7 @@ export class Game {
     Object.assign(this.hud, {
       health: this.player?.health ?? 100, armor: this.player?.armor ?? 75, stamina: this.player?.stamina ?? 100,
       weaponName: weapon.definition.name, weaponShort: weapon.definition.short, weaponSlot: this.weapons.slot,
+      weaponSlots: this.weapons.equipped.map(index => ({ id: this.weapons.states[index].definition.id, short: this.weapons.states[index].definition.short })),
       ammo: weapon.ammo, reserve: weapon.reserve, fireMode: weapon.mode, reloadProgress: weapon.progress,
       aiming: this.player?.aiming ?? false, crouched: this.player?.crouched ?? false, sprinting: this.player?.sprinting ?? false,
       kills: this.weapons.kills, total: this.enemies.length,
