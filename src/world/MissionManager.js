@@ -29,4 +29,18 @@ export class MissionManager {
     }
   }
   cancel() { this.token++; }
+  setFlow(flow) { this.flow = flow; }
+  get stage() { return this.flow?.stage || 0; }
+  set stage(value) { if (this.flow) this.flow.stage = value; }
+  get stages() { return this.flow?.stages || []; }
+  get discovered() { return this.flow?.discovered || []; }
+  get target() { return this.flow?.target || this.definition.exit; }
+  get objective() { return this.flow?.objective || this.definition.objective; }
+  get briefing() { return this.definition.briefing; }
+  get hasRecap() { return this.id === 'broken-district' && !this.saves.value.missions['silent-landing'].completed; }
+  beginBriefing(callback) { this.beginCallback = callback; }
+  finishBriefing() { this.beginCallback?.(); this.beginCallback = null; }
+  update(dt) { this.flow?.update(dt); }
+  dispose() { this.flow?.dispose(); this.flow = null; }
+  restoreCheckpoint() { if (!this.flow) return false; const snapshot = this.saves.value.missions[this.id].checkpoint; if (!snapshot) return false; this.flow.restore(snapshot); return true; }
 }

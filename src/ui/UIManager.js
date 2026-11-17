@@ -33,9 +33,11 @@ export class UIManager {
         <div class="weapon-hud"><div class="weapon-name" data-hud="weaponName">KESTREL AR-4</div><div class="ammo"><strong data-hud="ammo">30</strong><span>/ <b data-hud="reserve">150</b></span><small data-hud="fireMode">AUTO</small></div><div class="reload-track" data-hud="reloadTrack" hidden><i data-hud="reloadBar"></i><span>RELOADING</span></div><div class="weapon-slots"><span data-hud="slot0">1 &nbsp; AR-4</span><span data-hud="slot1">2 &nbsp; P-9</span></div></div>
         <div class="control-hint">ARROWS MOVE · TAB FIRE · SHIFT WEAPON · X SPRINT · RMB AIM</div>
       </section>
-      <section class="overlay screen" data-screen="paused" hidden><div class="overlay-card"><div class="eyebrow">CONNECTION HELD</div><h2>OPERATION<br>PAUSED</h2><p>Take a breath. The checkpoint can wait.</p><button class="primary" data-action="resume">RESUME OPERATION <b>↗</b></button><div class="overlay-actions"><button data-action="restart">Restart checkpoint</button><button data-action="manual">Field manual</button><button data-action="settings">Settings</button><button data-action="menu">Mission selection</button></div></div></section>
+      <section class="overlay screen" data-screen="briefing" hidden><div class="overlay-card result-card"><div class="eyebrow" data-briefing-kicker>MISSION BRIEFING</div><h2 data-briefing-title>OPERATION</h2><p data-briefing-copy></p><button class="primary" data-action="begin-mission">BEGIN OPERATION <b>↗</b></button><button class="text-button" data-action="skip-recap">SKIP RECAP <span>↗</span></button><button class="text-button" data-action="mission-select">MISSION SELECTION <span>↗</span></button></div></section>
+      <section class="overlay screen" data-screen="paused" hidden><div class="overlay-card"><div class="eyebrow">CONNECTION HELD</div><h2>OPERATION<br>PAUSED</h2><p>Take a breath. The checkpoint can wait.</p><button class="primary" data-action="resume">RESUME OPERATION <b>↗</b></button><div class="overlay-actions"><button data-action="restart">Restart mission</button><button data-action="restore-checkpoint" data-hud="checkpointButton" hidden>Restart saved checkpoint</button><button data-action="manual">Field manual</button><button data-action="settings">Settings</button><button data-action="menu">Mission selection</button></div></div></section>
       <section class="overlay screen" data-screen="result" hidden><div class="overlay-card result-card"><div class="eyebrow" data-hud="resultEyebrow">SIGNAL LOST</div><h2 data-hud="resultTitle">OPERATOR<br>DOWN</h2><p data-hud="resultCopy">Regroup and find another approach.</p><div class="result-stats"><div><strong data-hud="resultKills">0 / 6</strong><span>GUARDS NEUTRALIZED</span></div><div><strong data-hud="resultTime">00:00</strong><span>TIME IN FIELD</span></div><div><strong data-hud="resultAccuracy">0%</strong><span>ACCURACY</span></div></div><button class="primary" data-action="restart">REDEPLOY <b>↗</b></button><button class="text-button" data-action="menu">MISSION SELECTION <span>↗</span></button></div></section>
       <div class="modal-backdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><div><div class="eyebrow">OPERATOR CONFIGURATION</div><h2 id="modal-title">SETTINGS</h2></div><button class="close-modal" aria-label="Close dialog" data-action="close">✕</button></header><div class="modal-body"></div><footer>All changes apply immediately. Settings are saved on this device.</footer></section></div>
+      <div class="radio-subtitle" role="status" hidden><span>INCOMING / ENCRYPTED CHANNEL</span><p></p></div>
       <div class="damage-vignette" data-hud="damage"></div><div class="toast" role="status" hidden></div><div class="performance" data-hud="performance" hidden></div>
       <footer class="buildbar"><span>SHADOW STRIKE <b>/</b> BLACK DAWN</span><span>PROCEDURAL EDITION <b>•</b> v0.2.0</span><span class="build-status"><i></i> SYSTEMS READY</span></footer>`;
     this.refs = {};
@@ -43,6 +45,7 @@ export class UIManager {
     this.screens = [...root.querySelectorAll('[data-screen]')];
     this.backdrop = root.querySelector('.modal-backdrop'); this.modalBody = root.querySelector('.modal-body');
     this.toastElement = root.querySelector('.toast');
+    this.subtitle = root.querySelector('.radio-subtitle'); this.subtitleUntil = 0;
     root.addEventListener('pointerdown', event => {
       if (event.pointerType === 'touch') callbacks.onTouch?.();
     });
@@ -51,7 +54,10 @@ export class UIManager {
       if (!button) return;
       event.stopPropagation();
       const action = button.dataset.action;
-      if (action === 'bind') {
+      if (action === 'begin-mission' || action === 'skip-recap') callbacks.onBeginMission?.();
+      else if (action === 'mission-select') callbacks.onMenu?.();
+      else if (action === 'restore-checkpoint') callbacks.onRestoreCheckpoint?.();
+      else if (action === 'bind') {
         this.captureBinding = button.dataset.bind;
         button.textContent = 'PRESS A KEY… (ESC CANCEL)';
       } else if (action === 'restore-bindings') {
@@ -94,6 +100,13 @@ export class UIManager {
     this.closeModal(false); this.screen = name;
     this.root.dataset.state = name;
     for (const screen of this.screens) screen.hidden = screen.dataset.screen !== (name === 'dead' || name === 'cleared' ? 'result' : name);
+    if (name === 'briefing') {
+      const data = arguments[1] || {};
+      this.root.querySelector('[data-briefing-title]').textContent = data.title || 'MISSION BRIEFING';
+      this.root.querySelector('[data-briefing-kicker]').textContent = data.kicker || 'MISSION BRIEFING';
+      this.root.querySelector('[data-briefing-copy]').textContent = data.copy || '';
+      const skip = this.root.querySelector('[data-action="skip-recap"]'); skip.hidden = !data.hasRecap;
+    }
     if (name === 'dead' || name === 'cleared') {
       const cleared = name === 'cleared';
       this.refs.resultEyebrow.textContent = cleared ? 'CORDON SECURED' : 'SIGNAL LOST';
@@ -103,6 +116,7 @@ export class UIManager {
       this.refs.resultTime.textContent = this.formatTime(data.elapsed || 0);
       this.refs.resultAccuracy.textContent = `${Math.round(data.accuracy || 0)}%`;
     }
+    if (name === 'paused') this.refs.checkpointButton.hidden = !this.callbacks.hasCheckpoint?.();
     if (name !== 'playing') this.screens.find(element => !element.hidden)?.querySelector('button')?.focus();
   }
   openModal(type) {
@@ -144,6 +158,8 @@ export class UIManager {
   formatTime(seconds) { return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`; }
   update(data) {
     const r = this.refs, now = performance.now();
+    r.checkpointButton.hidden = !this.callbacks.hasCheckpoint?.();
+    if (now > this.subtitleUntil) this.subtitle.hidden = true;
     const text = (key, value) => { const string = String(value); if (r[key].textContent !== string) r[key].textContent = string; };
     text('health', Math.ceil(data.health)); text('armor', Math.ceil(data.armor));
     r.healthBar.style.width = `${data.health}%`; r.armorBar.style.width = `${data.armor}%`; r.staminaBar.style.width = `${data.stamina}%`;
@@ -163,6 +179,7 @@ export class UIManager {
     r.performance.hidden = !this.settings.showFps;
     if (this.settings.showFps) text('performance', `${Math.round(data.fps)} FPS · ${data.drawCalls} CALLS · ${Math.round(data.triangles / 1000)}K TRI · ${data.particles} FX`);
   }
+  radio(text, seconds = 7) { this.subtitle.querySelector('p').textContent = text; this.subtitleUntil = performance.now() + seconds * 1000; this.subtitle.hidden = false; }
   showToast(text, seconds = 3) { this.toastElement.textContent = text; this.toastUntil = performance.now() + seconds * 1000; this.toastElement.hidden = false; }
   hit(killed = false) { this.hitUntil = performance.now() + 160; this.refs.hit.classList.toggle('kill', killed); }
   damage() { this.damageUntil = performance.now() + 350; }

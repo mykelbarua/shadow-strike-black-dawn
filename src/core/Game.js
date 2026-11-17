@@ -6,6 +6,7 @@ import { MissionManager } from '../world/MissionManager.js';
 import { SaveManager } from './SaveManager.js';
 import { MissionSelect } from '../ui/MissionSelect.js';
 import { MissionMap } from '../ui/MissionMap.js';
+import { MissionFlow } from '../world/MissionFlow.js';
 import { DIFFICULTIES } from '../data/missions.js';
 import { traceWorld } from '../world/Collision.js';
 import { InputManager } from '../input/InputManager.js';
@@ -38,10 +39,14 @@ export class Game {
     this.shotTarget = new THREE.Vector3(); this.shotDirection = new THREE.Vector3(); this.enemyMuzzle = new THREE.Vector3();
     this.hud = {}; this.difficulty = 'normal';
     this.saves = new SaveManager(); this.mission = new MissionManager(this, this.saves);
+    this.flow = new MissionFlow(this); this.mission.setFlow(this.flow);
     this.ui = new UIManager(root, {
       onStart: () => this.showMissions(), onResume: () => this.resume(),
       onRestart: () => this.start(), onMenu: () => this.showMissions(),
       onPause: () => this.pause(), onSettings: patch => this.applySettings(patch),
+      onBeginMission: () => this.mission.finishBriefing(),
+      onRestoreCheckpoint: () => this.restoreCheckpoint(),
+      hasCheckpoint: () => Boolean(this.saves.value.missions[this.mission.id].checkpoint),
       onTouch: () => this.input.setTouchMode(true),
     }, this.settings.value);
     this.selection = new MissionSelect(root, {
@@ -73,7 +78,7 @@ export class Game {
     if (!this.settings.storageAvailable) this.ui.showToast('Browser storage is unavailable. Settings apply for this session.');
   }
   unloadMission() {
-    this.map?.clear();
+    this.map?.clear(); this.mission?.dispose();
     this.input.active = false; this.input.unlock(); this.effects.reset(); this.audio.setPaused(true);
     this.enemies?.forEach(enemy => enemy.dispose()); this.enemies = [];
     this.player?.dispose(); this.player = null;
@@ -85,9 +90,17 @@ export class Game {
     this.navigation = new NavigationSystem(this.level);
     this.enemies = this.level.enemySpawns.map((spawn, index) => new Enemy(this.view.scene, this.level, this.navigation, spawn, index));
     this.weapons = new WeaponManager(this);
+    this.flow = new MissionFlow(this); this.mission.setFlow(this.flow);
   }
   async startMission(id, difficulty = 'normal') {
-    if (await this.mission.load(id, difficulty)) this.start();
+    if (!(await this.mission.load(id, difficulty))) return;
+    this.start();
+    const data = this.mission.definition;
+    const recap = this.mission.hasRecap;
+    const copy = recap ? `${data.briefing} Previously in Shadow Strike: Arin Vale infiltrated the Vardonan coast after intelligence officer Maya Rook disappeared while tracing the stolen Helios Core. Dominion Front controls the city and ordered Aster Ward evacuated to conceal its experiments. This recap is optional.` : data.briefing;
+    this.state = 'briefing'; this.input.active = false; this.input.reset(); this.input.unlock(); this.audio.setPaused(true);
+    this.ui.setScreen('briefing', { title: data.title, kicker: recap ? 'PREVIOUSLY / SHADOW STRIKE' : 'FIELD BRIEFING', copy, hasRecap: recap });
+    this.mission.beginBriefing(() => this.resume());
   }
   showMissions() {
     this.mission.cancel(); this.state = 'missions'; this.input.active = false; this.input.unlock(); this.audio.setPaused(true);
@@ -103,11 +116,12 @@ export class Game {
     if (!this.level) { this.startMission(this.mission.id, this.difficulty); return; }
     this.player.reset(); this.camera.reset(); this.weapons.reset(); this.effects.reset();
     this.enemies.forEach(enemy => enemy.reset()); this.level.exitMarker.visible = false;
+    this.flow?.restart();
     this.elapsed = 0; this.stepTimer = 0;
     const tuning = DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal;
     for (const weapon of this.weapons.states) weapon.reserve = Math.round(weapon.definition.reserve * tuning.reserveScale);
     this.resume();
-    this.ui.showToast(this.mission.definition.briefing, 8);
+    if (this.mission.id === 'silent-landing') this.ui.showToast('Neutralize the guard detail, then extract at the north gate. Use cover.', 5);
   }
   resume() {
     this.state = 'playing'; this.ui.setScreen('playing');
@@ -128,8 +142,28 @@ export class Game {
   finish(cleared) {
     this.state = cleared ? 'cleared' : 'dead'; this.input.active = false;
     this.input.reset(); this.input.unlock(); this.audio.setPaused(true);
-    if (cleared) this.saves.complete(this.mission.id, this.elapsed, []);
+    if (cleared) this.saves.complete(this.mission.id, this.elapsed, this.flow.evidence);
     this.ui.setScreen(this.state, { kills: this.weapons.kills, total: this.enemies.length, elapsed: this.elapsed, accuracy: this.weapons.accuracy });
+  }
+  completeSequence() {
+    const line = this.mission.id === 'broken-district'
+      ? 'ROOK / SIGNAL: Copy, Vale. The manifest points to a transfer tunnel under the city. Follow the underground signal. Mission logged.'
+      : 'ROOK / RADIO: Gate 03 is secured. The trail leads into Aster Ward — the Broken District. Move out.';
+    this.ui.radio(line, 9);
+    this.finish(true);
+  }
+  restoreCheckpoint() {
+    const snapshot = this.saves.value.missions[this.mission.id].checkpoint;
+    if (!snapshot) { this.ui.showToast('No saved checkpoint for this mission yet.'); return; }
+    try {
+      this.flow.restart();
+      this.mission.restoreCheckpoint();
+      this.resume();
+      this.ui.showToast('Checkpoint restored. Stage progress and equipment recovered.');
+    } catch (error) {
+      this.ui.showToast(`Checkpoint data invalid — restarting the mission. (${error.message})`, 7);
+      this.start();
+    }
   }
   onAlert(enemy) {
     this.audio.alert();
@@ -183,10 +217,10 @@ export class Game {
         this.audio.step(this.player.sprinting); this.stepTimer = this.player.sprinting ? 0.29 : this.player.crouched ? 0.6 : 0.43;
         if (this.player.sprinting) for (const enemy of this.enemies) enemy.hear(this.player.position, 7);
       }
-      const cleared = this.weapons.kills === this.enemies.length;
+      const cleared = this.flow?.stages.length ? this.flow.stage >= 6 : this.weapons.kills === this.enemies.length;
       this.level.exitMarker.visible = cleared;
+      this.mission.update(dt);
       if (this.player.health <= 0) this.finish(false);
-      else if (cleared && this.nearExit && this.input.consumeAction('interact')) this.finish(true);
       if (!document.hidden && this.fps < 30) this.lowFpsTime += rawDt; else this.lowFpsTime = 0;
       if (this.lowFpsTime > 10 && !this.suggested && this.settings.value.quality !== 'low') {
         this.suggested = true; this.ui.showToast('Performance is low. Try the Low graphics preset in Settings.', 8);
@@ -203,8 +237,8 @@ export class Game {
       alert: this.enemies.reduce((max, enemy) => enemy.health > 0 ? Math.max(max, enemy.detection) : max, 0),
       compass: ((this.camera.yaw * -180 / Math.PI) % 360 + 360) % 360,
       elapsed: this.elapsed, shots: this.weapons.shots, accuracy: this.weapons.accuracy,
-      missionTitle: this.mission.definition.title, objective: this.mission.id === 'silent-landing' ? null : (this.weapons.kills === this.enemies.length ? 'Reach district extraction' : this.mission.definition.objective),
-      interaction: this.weapons.kills === this.enemies.length && this.nearExit ? (this.input.touchMode ? 'TAP EXTRACT TO SECURE GATE' : `[ ${this.input.bindingLabel('interact')} ] SECURE GATE & EXTRACT`) : '',
+      missionTitle: this.mission.definition.title, objective: this.mission.objective,
+      interaction: this.flow?.prompt || '',
       fps: this.fps, drawCalls: this.view.renderer.info.render.calls,
       triangles: this.view.renderer.info.render.triangles, particles: this.effects.active, pointerLocked: this.input.locked,
     });
@@ -233,7 +267,7 @@ export class Game {
   }
   dispose() {
     cancelAnimationFrame(this.frame);
-    this.map.dispose(); this.touch.dispose(); this.input.dispose(); this.ui.dispose(); this.enemies.forEach(enemy => enemy.dispose());
+    this.mission.dispose(); this.map.dispose(); this.touch.dispose(); this.input.dispose(); this.ui.dispose(); this.enemies.forEach(enemy => enemy.dispose());
     this.effects.dispose(); this.audio.dispose(); this.player?.dispose(); this.level?.dispose(); this.view.dispose();
   }
 }

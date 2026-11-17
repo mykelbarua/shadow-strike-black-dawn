@@ -8,10 +8,65 @@ window.addEventListener('error', event => errors.push(event.message));
 window.addEventListener('unhandledrejection', event => errors.push(String(event.reason)));
 const game = new Game(document.querySelector('#game'), document.querySelector('#ui'));
 document.querySelector('#boot').remove();
-window.shadowStrike = { snapshot: () => ({ ...game.snapshot(), errors: [...errors] }) };
+window.shadowStrike = { snapshot: () => ({ ...game.snapshot(), errors: [...errors] }), game };
+const beginBriefing = () => { game.ui.root.querySelector('[data-action="begin-mission"]')?.click(); window.advanceFrames(1); };
+
+window.runStoryFlowIntegration = async () => {
+  const results = [], check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
+  const saved = game.saves.exportJSON();
+  game.saves.setMission('silent-landing', { completed: false, checkpoint: null });
+  game.saves.setMission('broken-district', { completed: false, checkpoint: null });
+  await game.startMission('broken-district', 'normal'); beginBriefing(); window.advanceFrames(1);
+  const flow = game.flow;
+  check('standalone start plays with seven stages', flow.stages.length === 7 && game.state === 'playing');
+  check('stage objective drives the mission marker', game.mission.objective.includes('Pass the evacuation checkpoint'));
+  game.input.setTouchMode(true);
+  game.player.position.set(0, 0, 44); window.advanceFrames(2);
+  check('entrance stage advances by progress', flow.stage === 1);
+  game.player.position.set(-18, 0, 34); window.advanceFrames(2);
+  game.input.pressAction('interact'); window.advanceFrames(1);
+  check('west contact ledger advances the search stage', flow.stage === 2 && flow.flags.contact === true);
+  game.player.position.set(-21, 0, 29); window.advanceFrames(2);
+  game.input.pressAction('interact'); window.advanceFrames(1);
+  const evidenceCount = flow.evidence.length;
+  game.input.pressAction('interact'); window.advanceFrames(1);
+  check('evidence cannot be collected twice', flow.evidence.length === evidenceCount && evidenceCount === 1);
+  game.player.health = 50; game.weapons.states[0].reserve = 10;
+  game.player.position.set(-7, 0, 31); window.advanceFrames(2);
+  game.input.pressAction('interact'); window.advanceFrames(1);
+  check('supply cache heals and resupplies', flow.pickups.includes('residential-supply') && game.player.health > 50 && game.weapons.states[0].reserve > 10);
+  for (const enemy of game.enemies) enemy.damage(1000, game.player.position);
+  game.player.position.set(0, 0, 18); window.advanceFrames(2);
+  check('clearing the junction advances to the market stage', flow.stage === 3);
+  game.player.position.set(0, 0, -14); window.advanceFrames(2);
+  check('market crossing advances to the underground stage', flow.stage === 4);
+  game.player.position.set(21.5, -3, -33); window.advanceFrames(2);
+  check('reaching the utility bay advances to the command stage', flow.stage === 5);
+  game.player.position.set(0, 0, -59); window.advanceFrames(2);
+  game.input.pressAction('interact'); window.advanceFrames(1);
+  check('helios manifest completes the command stage', flow.stage === 6 && flow.evidence.includes('helios-manifest'));
+  window.advanceFrames(220);
+  const checkpoint = game.saves.value.missions['broken-district'].checkpoint;
+  check('quiet checkpoint saved after stage progress', Boolean(checkpoint) && checkpoint.stage === 6);
+  game.player.position.set(0, 0, -75); window.advanceFrames(2);
+  game.input.pressAction('interact'); window.advanceFrames(1);
+  check('extraction finishes with evidence recorded', game.state === 'cleared' && game.saves.value.missions['broken-district'].evidence.includes('helios-manifest'));
+  await game.startMission('broken-district', 'normal'); beginBriefing(); window.advanceFrames(1);
+  game.flow.restart();
+  game.saves.setCheckpoint('broken-district', checkpoint);
+  game.pause();
+  game.restoreCheckpoint(); window.advanceFrames(1);
+  check('checkpoint restores stage, position, and evidence', game.state === 'playing' && game.flow.stage === 6
+    && Math.abs(game.player.position.x - checkpoint.player.x) < 1 && Math.abs(game.player.position.z - checkpoint.player.z) < 1
+    && game.flow.evidence.includes('helios-manifest'));
+  game.saves.importJSON(saved);
+  game.showMissions();
+  check('story flow has no errors', errors.length === 0, errors.join('\n'));
+  return results;
+};
 
 window.runDistrictTraversal = async () => {
-  await game.startMission('broken-district'); window.advanceFrames(1);
+  await game.startMission('broken-district'); beginBriefing(); window.advanceFrames(1);
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   game.input.setTouchMode(true);
   game.player.position.set(-25, 0, 57); game.player.velocity.set(0, 0, 0); game.camera.yaw = 0;
@@ -26,12 +81,12 @@ window.runDistrictTraversal = async () => {
   const path = game.navigation.findPath(game.player.position, game.level.exit);
   check('district has start-to-exit navigation', path.length > 0 && Math.abs(path[path.length - 1].z + 75) < 3);
   check('district boundary remains bounded', game.level.bounds.minX === -30 && game.level.bounds.maxZ === 72);
-  game.showMissions(); await game.startMission('silent-landing'); game.menu();
+  game.showMissions(); await game.startMission('silent-landing'); beginBriefing(); game.menu();
   check('district traversal has no errors', errors.length === 0); return results;
 };
 
 window.runMapIntegration = async () => {
-  await game.startMission('silent-landing'); window.advanceFrames(1);
+  await game.startMission('silent-landing'); beginBriefing(); window.advanceFrames(1);
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   game.input.pressAction('map'); window.advanceFrames(1);
   check('M action opens map and stops combat', game.state === 'map' && !game.map.panel.hidden && !game.input.active);
@@ -45,7 +100,7 @@ window.runMapIntegration = async () => {
   game.applySettings({ minimap: true, objectiveMarkers: true });
   game.showMissions(); window.advanceFrames(1);
   check('leaving mission clears map markers', game.map.mini.hidden && game.map.marker.hidden && game.map.route.length === 0);
-  await game.startMission('silent-landing'); game.menu();
+  await game.startMission('silent-landing'); beginBriefing(); game.menu();
   check('map has no errors', errors.length === 0); return results;
 };
 
@@ -56,20 +111,22 @@ window.runMissionIntegration = async () => {
   game.showMissions(); window.advanceFrames(1);
   check('two missions available without completion', game.selection.element.querySelectorAll('[data-start-mission]').length === 2);
   const firstCompleted = game.saves.value.missions['silent-landing'].completed;
-  await game.startMission('broken-district', 'story'); window.advanceFrames(1);
+  await game.startMission('broken-district', 'story');
+  check('fresh Level 2 shows the skippable recap', game.state === 'briefing' && !game.ui.root.querySelector('[data-action="skip-recap"]').hidden && game.ui.root.querySelector('[data-briefing-kicker]').textContent.includes('PREVIOUSLY'));
+  beginBriefing();
   check('Level 2 starts independently', game.mission.id === 'broken-district' && game.player.position.z > 60 && game.state === 'playing');
   check('Level 2 start does not complete Level 1', game.saves.value.missions['silent-landing'].completed === firstCompleted);
   game.finish(true);
   check('Level 2 completion stays independent', game.saves.value.missions['broken-district'].completed && game.saves.value.missions['silent-landing'].completed === firstCompleted);
   for (let i = 0; i < 4; i++) {
     const previous = game.level.group;
-    await game.startMission(i % 2 ? 'broken-district' : 'silent-landing', 'normal'); window.advanceFrames(1);
+    await game.startMission(i % 2 ? 'broken-district' : 'silent-landing', 'normal'); beginBriefing(); window.advanceFrames(1);
     check(`mission swap ${i} disposes old scene`, previous.parent === null && game.enemies.length === game.level.enemySpawns.length);
   }
   game.showMissions(); window.advanceFrames(1);
   check('mission exit clears actors and audio', !game.player && !game.level && game.enemies.length === 0 && !game.input.active);
   game.saves.importJSON(saved);
-  await game.startMission('silent-landing'); window.advanceFrames(1); game.menu();
+  await game.startMission('silent-landing'); beginBriefing(); window.advanceFrames(1); game.menu();
   check('mission loading has no errors', errors.length === 0);
   return results;
 };

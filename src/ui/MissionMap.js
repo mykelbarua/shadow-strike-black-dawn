@@ -32,7 +32,7 @@ export class MissionMap {
     this.panel.querySelector('button').focus();
   }
   close() { if (this.panel.hidden) return; this.panel.hidden = true; this.game.resume(); }
-  clear() { this.panel.hidden = true; this.route = []; this.routeVisible = false; this.marker.hidden = true; this.mini.hidden = true; }
+  clear() { this.panel.hidden = true; this.route = []; this.routeVisible = false; this.routeTimer = 0; this.marker.hidden = true; this.mini.hidden = true; }
   update(dt) {
     const g = this.game;
     if (g.state === 'playing' && g.input.consumeAction('map')) this.open();

@@ -109,8 +109,8 @@ export class InputManager {
     return result;
   }
   lock() {
-    if (this.touchMode) return;
     this.canvas.focus();
+    if (this.touchMode) return;
     if (!this.canvas.requestPointerLock) { this.useFallback(); return; }
     this.lockRequested = true;
     try {
