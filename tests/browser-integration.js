@@ -10,6 +10,26 @@ const game = new Game(document.querySelector('#game'), document.querySelector('#
 document.querySelector('#boot').remove();
 window.shadowStrike = { snapshot: () => ({ ...game.snapshot(), errors: [...errors] }) };
 
+window.runDistrictTraversal = async () => {
+  await game.startMission('broken-district'); window.advanceFrames(1);
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  game.input.setTouchMode(true);
+  game.player.position.set(-25, 0, 57); game.player.velocity.set(0, 0, 0); game.camera.yaw = 0;
+  game.input.moveY = 1;
+  for (let i = 0; i < 280; i++) window.advanceFrames(1);
+  game.input.moveY = 0;
+  check('west stairs reach rooftop', game.player.position.y > 3.7);
+  game.player.position.set(21.5, 0, -14); game.player.velocity.set(0, 0, 0); game.camera.yaw = 0; game.input.moveY = 1;
+  window.advanceFrames(300); game.input.moveY = 0;
+  check('service ramp reaches underground floor', game.player.position.y < -2.5);
+  game.player.position.set(0, 0, 65); game.player.velocity.set(0, 0, 0);
+  const path = game.navigation.findPath(game.player.position, game.level.exit);
+  check('district has start-to-exit navigation', path.length > 0 && Math.abs(path[path.length - 1].z + 75) < 3);
+  check('district boundary remains bounded', game.level.bounds.minX === -30 && game.level.bounds.maxZ === 72);
+  game.showMissions(); await game.startMission('silent-landing'); game.menu();
+  check('district traversal has no errors', errors.length === 0); return results;
+};
+
 window.runMapIntegration = async () => {
   await game.startMission('silent-landing'); window.advanceFrames(1);
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });

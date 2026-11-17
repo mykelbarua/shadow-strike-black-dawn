@@ -16,6 +16,6 @@ export const MISSIONS = Object.freeze([
     duration: '15–25 min target', recommended: 'Kestrel AR-4 + Vesper P-9', evidenceTotal: 3,
     briefing: 'Beyond the coastal defenses lies Aster Ward, now called the Broken District. The official evacuation blamed industrial contamination. Find Maya Rook’s dead drop and uncover what the Dominion Front is hiding.',
     objective: 'Enter the evacuation checkpoint', exit: { x: 0, y: 0, z: -75 },
-    map: { areas: [{ name: 'Evacuation gate', x: 0, z: 65 }, { name: 'Residences', x: -16, z: 35 }, { name: 'Market', x: 0, z: -5 }, { name: 'Utility access', x: 18, z: -25 }, { name: 'Command post', x: 0, z: -58 }], routes: [[{ x: 0, z: 65 }, { x: 0, z: 45 }, { x: -13, z: 35 }, { x: -13, z: 20 }, { x: 0, z: 10 }, { x: 18, z: -15 }, { x: 18, z: -38 }, { x: 0, z: -50 }, { x: 0, z: -75 }]] } },
+    map: { areas: [{ name: 'Evacuation gate', x: 0, z: 65 }, { name: 'Residences / roof stairs', x: -16, z: 35 }, { name: 'Market / east roof', x: 0, z: -5 }, { name: 'T: utility ramp below street', x: 21.5, z: -25 }, { name: 'Command post', x: 0, z: -58 }], routes: [[{ x: 0, z: 65 }, { x: 0, z: 45 }, { x: -13, z: 35 }, { x: -13, z: 20 }, { x: 0, z: 10 }, { x: 18, z: -15 }, { x: 18, z: -38 }, { x: 0, z: -50 }, { x: 0, z: -75 }]] } },
 ]);
 export const missionById = id => MISSIONS.find(mission => mission.id === id);

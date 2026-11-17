@@ -41,7 +41,7 @@ export class PlayerCamera {
     this.direction.normalize();
     const hit = traceWorld(this.target, this.direction, this.level.colliders, length, 0.14);
     if (hit.obstacle) this.desired.copy(this.target).addScaledVector(this.direction, Math.max(0.12, hit.distance - 0.12));
-    this.desired.y = Math.max(this.desired.y, 0.2);
+    this.desired.y = Math.max(this.desired.y, player.position.y + 0.2);
     if (!this.initialized || first || hit.obstacle) this.camera.position.copy(this.desired);
     else this.camera.position.lerp(this.desired, 1 - Math.exp(-18 * dt));
     this.initialized = true;

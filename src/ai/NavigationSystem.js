@@ -1,32 +1,50 @@
-import { overlaps } from '../world/Collision.js';
+import { overlaps, walkSurfaceHeight } from '../world/Collision.js';
 
 export class NavigationSystem {
-  constructor(level) { this.level = level; this.cell = 1.5; }
+  constructor(level) {
+    this.level = level; this.cell = 1.5; this.nodes = []; this.cells = new Map();
+    const b = level.bounds, cell = this.cell;
+    this.width = Math.floor((b.maxX - b.minX) / cell); this.depth = Math.floor((b.maxZ - b.minZ) / cell);
+    for (let iz = 0; iz < this.depth; iz++) for (let ix = 0; ix < this.width; ix++) {
+      const x = b.minX + (ix + 0.5) * cell, z = b.minZ + (iz + 0.5) * cell;
+      const heights = level.walkSurfaces ? level.walkSurfaces.map(surface => walkSurfaceHeight(surface, x, z)).filter(Number.isFinite) : [0];
+      const values = [];
+      for (const y of heights) {
+        if (values.some(id => Math.abs(this.nodes[id].y - y) < 0.05)) continue;
+        const point = { x, y, z };
+        if (level.colliders.some(box => overlaps(point, 0.38, 1.78, box))) continue;
+        const id = this.nodes.length; this.nodes.push({ ...point, ix, iz, id }); values.push(id);
+      }
+      this.cells.set(iz * this.width + ix, values);
+    }
+  }
+  nearest(point) {
+    let best = null, score = Infinity;
+    for (const node of this.nodes) {
+      const d = (node.x - point.x) ** 2 + (node.z - point.z) ** 2 + ((point.y || 0) - node.y) ** 2 * 9;
+      if (d < score) { score = d; best = node; }
+    }
+    return best;
+  }
   findPath(start, target) {
-    const b = this.level.bounds, cell = this.cell;
-    const width = Math.floor((b.maxX - b.minX) / cell), depth = Math.floor((b.maxZ - b.minZ) / cell);
-    const toId = (x, z) => z * width + x;
-    const coord = value => ({ x: Math.max(0, Math.min(width - 1, Math.floor((value.x - b.minX) / cell))), z: Math.max(0, Math.min(depth - 1, Math.floor((value.z - b.minZ) / cell))) });
-    const a = coord(start), goal = coord(target), startId = toId(a.x, a.z);
-    const queue = [startId], previous = new Map([[startId, -1]]);
-    let end = startId, best = Infinity;
-    for (let cursor = 0; cursor < queue.length && cursor < 1700; cursor++) {
-      const id = queue[cursor], x = id % width, z = Math.floor(id / width);
-      const distance = Math.abs(x - goal.x) + Math.abs(z - goal.z);
-      if (distance < best) { best = distance; end = id; }
-      if (!distance) break;
+    const a = this.nearest(start), goal = this.nearest(target); if (!a || !goal) return [];
+    const queue = [a.id], previous = new Map([[a.id, -1]]); let found = false;
+    for (let cursor = 0; cursor < queue.length && cursor < 6500; cursor++) {
+      const node = this.nodes[queue[cursor]];
+      if (node.id === goal.id) { found = true; break; }
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, nz = z + dz, next = toId(nx, nz);
-        if (nx < 0 || nz < 0 || nx >= width || nz >= depth || previous.has(next)) continue;
-        const point = { x: b.minX + (nx + 0.5) * cell, y: 0, z: b.minZ + (nz + 0.5) * cell };
-        if (this.level.colliders.some(box => overlaps(point, 0.4, 1.8, box))) continue;
-        previous.set(next, id); queue.push(next);
+        const ix = node.ix + dx, iz = node.iz + dz;
+        if (ix < 0 || iz < 0 || ix >= this.width || iz >= this.depth) continue;
+        for (const id of this.cells.get(iz * this.width + ix) || []) {
+          if (previous.has(id) || Math.abs(this.nodes[id].y - node.y) > 0.6) continue;
+          previous.set(id, node.id); queue.push(id);
+        }
       }
     }
+    if (!found) return [];
     const path = [];
-    for (let id = end; id !== startId && id !== undefined && id !== -1; id = previous.get(id)) {
-      path.push({ x: b.minX + (id % width + 0.5) * cell, z: b.minZ + (Math.floor(id / width) + 0.5) * cell });
-    }
+    for (let id = goal.id; id !== a.id && id !== -1; id = previous.get(id)) { const node = this.nodes[id]; path.push({ x: node.x, y: node.y, z: node.z }); }
+    if (!path.length) path.push({ x: goal.x, y: goal.y, z: goal.z });
     return path.reverse();
   }
 }

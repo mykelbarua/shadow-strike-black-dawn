@@ -40,7 +40,7 @@ test('sound investigation uses distance without requiring a y coordinate', () =>
   const { enemy, player } = fixture();
   enemy.hear({ x: 100, z: 100 }, 10); assert.equal(enemy.state, 'patrol');
   enemy.hear({ x: 3, z: 3 }, 10); assert.equal(enemy.state, 'investigating');
-  assert.deepEqual(enemy.lastKnown, { x: 3, z: 3 });
+  assert.deepEqual(enemy.lastKnown, { x: 3, y: 0, z: 3 });
   enemy.dispose(); player.dispose();
 });
 

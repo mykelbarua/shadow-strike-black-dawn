@@ -6,18 +6,121 @@ export class BrokenDistrict extends Level {
     this.spawn = { x: 0, y: 0, z: 65 };
     this.exit = { x: 0, y: 0, z: -75 };
     this.bounds = { minX: -30, maxX: 30, minZ: -80, maxZ: 72 };
-    this.box(0, -0.3, -4, 62, 0.6, 156, this.concrete);
-    this.box(0, 0.02, -4, 12, 0.02, 150, this.dark);
-    this.label('ASTER WARD / EVACUATED', 0, 5.5, 58, 16, 1.2);
-    this.box(-20, 4, 50, 15, 8, 18, this.sand, true);
-    this.box(20, 4, 50, 15, 8, 18, this.concrete, true);
-    this.barrier(-5, 52); this.barrier(7, 45);
-    this.enemySpawns = [
-      { id: 'district-entrance-1', x: -2, z: 42, route: [{ x: -2, z: 42 }, { x: -2, z: 35 }] },
-      { id: 'district-entrance-2', x: 7, z: 32, route: [{ x: 7, z: 32 }, { x: 12, z: 32 }] },
+    this.walkSurfaces = [
+      { id: 'street-west', minX: -30, maxX: 18.2, minZ: -80, maxZ: 72, y: 0, layer: 'street' },
+      { id: 'street-east', minX: 24.8, maxX: 30, minZ: -80, maxZ: 72, y: 0, layer: 'street' },
+      { id: 'street-north', minX: 18.2, maxX: 24.8, minZ: -80, maxZ: -50, y: 0, layer: 'street' },
+      { id: 'street-south', minX: 18.2, maxX: 24.8, minZ: -14, maxZ: 72, y: 0, layer: 'street' },
+      { id: 'tunnel-entry', minX: 18.2, maxX: 24.8, minZ: -26, maxZ: -14, ramp: { axis: 'z', start: -26, end: -14, from: -3, to: 0 }, layer: 'tunnel' },
+      { id: 'tunnel', minX: 18.2, maxX: 24.8, minZ: -38, maxZ: -26, y: -3, layer: 'tunnel' },
+      { id: 'tunnel-exit', minX: 18.2, maxX: 24.8, minZ: -50, maxZ: -38, ramp: { axis: 'z', start: -50, end: -38, from: 0, to: -3 }, layer: 'tunnel' },
+      { id: 'roof-west', minX: -26, maxX: -10, minZ: 24, maxZ: 42, y: 4, layer: 'rooftop' },
+      { id: 'roof-ramp', minX: -27, maxX: -23, minZ: 42, maxZ: 58, ramp: { axis: 'z', start: 42, end: 58, from: 4, to: 0 }, layer: 'stairs' },
+      { id: 'roof-east', minX: 10, maxX: 25, minZ: -12, maxZ: 6, y: 4, layer: 'rooftop' },
+      { id: 'market-ramp', minX: 23, maxX: 27, minZ: 6, maxZ: 22, ramp: { axis: 'z', start: 6, end: 22, from: 4, to: 0 }, layer: 'stairs' },
     ];
-    this.exitMarker = this.box(0, 0.06, -75, 4, 0.06, 3, this.cyan);
-    this.exitMarker.visible = false;
+    this.mapRoutes = [
+      [{ x: 0, z: 65 }, { x: 0, z: 46 }, { x: -13, z: 46 }, { x: -18, z: 40 }, { x: -18, z: 26 }, { x: 0, z: 18 }, { x: 0, z: -8 }, { x: 18, z: -17 }, { x: 18, z: -39 }, { x: 0, z: -50 }, { x: 0, z: -75 }],
+      [{ x: -27, z: 58 }, { x: -25, z: 42, y: 4 }, { x: -18, z: 28, y: 4 }],
+      [{ x: 25, z: 22 }, { x: 25, z: 6, y: 4 }, { x: 16, z: -8, y: 4 }],
+      [{ x: -12, z: 17 }, { x: -27, z: 4 }, { x: -27, z: -18 }, { x: -10, z: -30 }, { x: -10, z: -52 }],
+    ];
+    this.box(-6, -0.3, -4, 48, 0.6, 156, this.concrete);
+    this.box(27.5, -0.3, -4, 5, 0.6, 156, this.concrete);
+    this.box(21.5, -0.3, 29, 7, 0.6, 86, this.concrete);
+    this.box(21.5, -0.3, -65, 7, 0.6, 30, this.concrete);
+    this.box(0, 0.015, -4, 12, 0.025, 150, this.dark);
+    this.buildDistrict(); this.buildDistrictBackdrop();
+    this.enemySpawns = [
+      { id: 'district-entrance-1', x: -2, z: 43, route: [{ x: -2, z: 43 }, { x: -2, z: 35 }] },
+      { id: 'district-entrance-2', x: 7, z: 34, route: [{ x: 7, z: 34 }, { x: 10, z: 34 }] },
+    ];
+    this.exitMarker = this.box(0, 0.06, -75, 4, 0.06, 3, this.cyan); this.exitMarker.visible = false;
+  }
+  building(x, z, w, d, h, color, name, interior = false) {
+    if (interior) {
+      this.box(x, h / 2, z - d / 2, w, h, 0.4, color, true);
+      this.box(x - w / 2, h / 2, z, 0.4, h, d, color, true);
+      this.box(x + w / 2, h / 2, z, 0.4, h, d, color, true);
+      const segment = (w - 3) / 2;
+      this.box(x - (w + 3) / 4, h / 2, z + d / 2, segment, h, 0.4, color, true);
+      this.box(x + (w + 3) / 4, h / 2, z + d / 2, segment, h, 0.4, color, true);
+      this.box(x, h - 0.2, z, w, 0.4, d, this.dark, true);
+      this.box(x, 0.05, z, w, 0.1, d, this.sand);
+      this.box(x - w * 0.25, 0.5, z - 2, 2.8, 1, 1, this.dark, true);
+      this.box(x + w * 0.25, 0.75, z - d / 2 + 1.5, 2, 1.5, 0.6, this.teal, true);
+    } else this.box(x, h / 2, z, w, h, d, color, true);
+    const windows = [], frames = [];
+    for (let y = 2; y < h - 1; y += 2.7) for (let dx = -w / 2 + 1.5; dx < w / 2; dx += 2.8) {
+      windows.push([x + dx, y, z + d / 2 + 0.23, 1.2, 1.3, 0.03]);
+      frames.push([x + dx, y - 0.73, z + d / 2 + 0.26, 1.45, 0.12, 0.2]);
+    }
+    this.instances(this.black, windows); this.instances(this.steel, frames);
+    this.label(name, x, 3, z + d / 2 + 0.28, Math.min(w - 1, 7), 0.7, '#d5c7a5');
+    this.box(x, h + 0.15, z, w + 0.4, 0.3, d + 0.4, this.dark);
+  }
+  ramp(x, z0, z1, width, height) {
+    const steps = 24, dz = (z1 - z0) / steps;
+    for (let i = 0; i < steps; i++) {
+      const h = height * (1 - (i + 0.5) / steps);
+      this.box(x, h - 0.12, z0 + (i + 0.5) * dz, width, 0.2, Math.abs(dz) + 0.02, this.steel);
+    }
+    this.label('STAIRS / ROOF ↑', x, 1.6, z1 + 0.2, 4, 0.65);
+  }
+  buildDistrict() {
+    this.label('ASTER WARD / EVACUATED', 0, 5.5, 58, 16, 1.2);
+    this.box(-10, 2.7, 58, 0.6, 5.4, 0.6, this.steel, true); this.box(10, 2.7, 58, 0.6, 5.4, 0.6, this.steel, true);
+    this.box(0, 6.1, 58, 21, 0.35, 0.5, this.steel);
+    this.barrier(-5, 53); this.barrier(7, 46);
+    this.building(-18, 33, 16, 18, 4, this.sand, 'MERCER HOUSE / 12', true);
+    this.building(18, 33, 15, 18, 7.5, this.concrete, 'ROOK CONTACT / 14', true);
+    this.ramp(-25, 42, 58, 4, 4);
+    this.building(-19, 5, 12, 14, 10, this.teal, 'ASTER PHARMACY');
+    this.building(17.5, -3, 15, 18, 4, this.sand, 'KITE EXCHANGE', true);
+    this.ramp(25, 6, 22, 4, 4);
+    this.building(-21, -25, 10, 16, 12, this.concrete, 'EVAC RECORDS');
+    this.building(-20, -57, 13, 22, 8, this.dark, 'DF FIELD COMMAND');
+    this.building(20, -57, 13, 22, 8, this.dark, 'HELIOLOG / ARCHIVE');
+    this.label('MARKET SQUARE ↓', 0, 3.5, 14, 8, 0.75);
+    const stalls = [[-6, 4], [5, 1], [-7, -6], [6, -10]];
+    for (const [x, z] of stalls) {
+      this.box(x, 0.55, z, 3.6, 1.1, 2, this.sand, true);
+      for (const dx of [-1.8, 1.8]) this.box(x + dx, 1.9, z, 0.08, 3.8, 0.08, this.steel);
+      this.box(x, 3.3, z, 4.3, 0.14, 3, this.teal);
+    }
+    this.barrier(-4, 23, 4); this.barrier(5, 17, 4);
+    this.barrier(1, -20, 4); this.barrier(-8, -38, 4); this.barrier(6, -51, 4); this.barrier(-3, -63, 4);
+    // Below-street service bay, with two open ramp entrances.
+    this.box(18, -1.5, -32, 0.4, 3, 36, this.concrete, true);
+    this.box(25, -1.5, -32, 0.4, 3, 36, this.concrete, true);
+    this.box(21.5, 0.2, -32, 7.4, 0.3, 12, this.dark, true);
+    this.box(21.5, -3.12, -32, 7, 0.24, 12, this.black);
+    for (let i = 0; i < 24; i++) {
+      const f = (i + 0.5) / 24;
+      this.box(21.5, -3 + f * 3 - 0.1, -26 + f * 12, 6.5, 0.2, 0.52, this.steel);
+      this.box(21.5, -f * 3 - 0.1, -50 + f * 12, 6.5, 0.2, 0.52, this.steel);
+    }
+    this.label('UTILITY / MAINTENANCE ↓', 21.5, 2.1, -13.8, 6.5, 0.7);
+    for (let z = -28; z > -38; z -= 5) this.box(21.5, -0.2, z, 2, 0.12, 0.2, this.cyan);
+    this.label('COMMAND POST ↓', 0, 4.2, -43, 10, 0.9, '#e1b58a');
+    this.label('EXTRACTION / NORTH', 0, 4.5, -74, 12, 0.9, '#9bd2bd');
+    const boundaries = [];
+    for (const x of [-30, 30]) boundaries.push([x, 2, -4, 0.5, 4, 156]);
+    this.instances(this.concrete, boundaries);
+    this.colliders.push({ minX: -31, maxX: -29.8, minY: -10, maxY: 25, minZ: -81, maxZ: 73, material: 'concrete' }, { minX: 29.8, maxX: 31, minY: -10, maxY: 25, minZ: -81, maxZ: 73, material: 'concrete' });
+    const debris = [];
+    for (let i = 0; i < 100; i++) {
+      const x = -28 + (i * 13.7 % 56), z = -75 + (i * 17.3 % 140);
+      if (Math.abs(x) < 3) continue;
+      debris.push([x, 0.08, z, 0.1 + i % 4 * 0.12, 0.15, 0.2 + i % 3 * 0.14, i]);
+    }
+    this.instances(this.steel, debris);
+  }
+  buildDistrictBackdrop() {
+    const skyline = [];
+    for (let i = 0; i < 30; i++) skyline.push([-65 + i * 4.6, 7 + i % 6 * 2, -100 - i % 4 * 5, 4, 14 + i % 6 * 4, 6]);
+    this.instances(this.dark, skyline);
+    this.sun = this.box(-70, 40, -105, 6, 6, 1, this.lamp);
   }
   update() {}
 }

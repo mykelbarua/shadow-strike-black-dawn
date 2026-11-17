@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CharacterModel } from '../rendering/CharacterModel.js';
-import { hasLineOfSight, moveCapsule, rayBox } from '../world/Collision.js';
+import { hasLineOfSight, moveCapsule, rayBox, surfaceHeight } from '../world/Collision.js';
 
 export class Enemy {
   constructor(scene, level, navigation, spawn, index) {
@@ -11,13 +11,15 @@ export class Enemy {
     this.lastKnown = { x: 0, z: 0 }; this.destination = null; this.reset();
   }
   reset() {
-    this.position.set(this.spawn.x, 0, this.spawn.z); this.health = 100;
+    this.position.set(this.spawn.x, this.spawn.y || 0, this.spawn.z); this.health = 100;
     this.state = 'patrol'; this.detection = 0; this.alerted = false; this.lastSeen = 0;
     this.routeIndex = 0; this.heading = this.index % 2 ? Math.PI : 0;
     this.model.group.rotation.set(0, this.heading, 0); this.model.rig.rotation.set(0, 0, 0);
     this.fireTimer = 0.6 + this.index * 0.1; this.pathTimer = 0; this.path = [];
     this.coverTimer = 0; this.cover = null; this.deadTime = 0; this.speed = 0;
-    this.eye.copy(this.position); this.eye.y = 1.55; this.updateBox();
+    this.lastKnown = { x: this.position.x, y: this.position.y, z: this.position.z };
+    this.model.rig.position.y = 0;
+    this.eye.copy(this.position); this.eye.y += 1.55; this.updateBox();
   }
   updateBox() {
     const b = this.hitBox, p = this.position;
@@ -27,7 +29,7 @@ export class Enemy {
   hear(position, radius) {
     if (this.health <= 0 || Math.hypot(this.position.x - position.x, this.position.z - position.z) > radius) return;
     if (!this.alerted) this.state = 'investigating';
-    this.lastKnown.x = position.x; this.lastKnown.z = position.z;
+    this.lastKnown.x = position.x; this.lastKnown.y = position.y || 0; this.lastKnown.z = position.z;
     this.lastSeen = Math.max(this.lastSeen, 5); this.detection = Math.max(this.detection, 0.28);
     this.pathTimer = 0;
   }
@@ -45,7 +47,7 @@ export class Enemy {
     if (visible) {
       this.detection = Math.min(1, this.detection + dt * (player.crouched ? 0.45 : player.sprinting ? 1.7 : 0.9) * Math.max(0.45, 1.8 - distance / 18));
       if (this.alerted || this.detection >= 1) {
-        this.lastKnown.x = player.position.x; this.lastKnown.z = player.position.z;
+        this.lastKnown.x = player.position.x; this.lastKnown.y = player.position.y; this.lastKnown.z = player.position.z;
         if (!this.alerted) game.onAlert(this);
         this.alerted = true; this.lastSeen = 9;
         this.state = 'combat';
@@ -92,13 +94,16 @@ export class Enemy {
     this.updateBox();
   }
   moveToward(target, speed, dt, turn = true) {
+    if (Math.hypot(target.x - this.position.x, target.z - this.position.z) < 0.25) return;
     this.pathTimer -= dt;
     if (this.pathTimer <= 0) { this.path = this.navigation.findPath(this.position, target); this.pathTimer = 1.7 + this.index * 0.07; }
-    const waypoint = this.path[0] || target;
+    const waypoint = this.path[0]; if (!waypoint) return;
     const dx = waypoint.x - this.position.x, dz = waypoint.z - this.position.z, distance = Math.hypot(dx, dz);
     if (distance < 0.25) { this.path.shift(); return; }
     const step = Math.min(distance, speed * dt);
     moveCapsule(this.position, dx / distance * step, dz / distance * step, 0.35, 1.8, this.level.colliders, this.level.bounds);
+    const floor = surfaceHeight(this.level, this.position.x, this.position.z, this.position.y);
+    if (Number.isFinite(floor) && Math.abs(floor - this.position.y) < 0.6) this.position.y = floor;
     this.speed = speed;
     if (turn) this.heading = Math.atan2(-dx, -dz);
   }

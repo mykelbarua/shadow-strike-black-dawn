@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CharacterModel } from '../rendering/CharacterModel.js';
-import { moveCapsule, floorHeight, overlaps } from '../world/Collision.js';
+import { moveCapsule, floorHeight, surfaceHeight, ceilingHeight, overlaps } from '../world/Collision.js';
 import { DEFAULT_BINDINGS } from '../input/bindings.js';
 
 function actionDown(input, action) {
@@ -21,7 +21,7 @@ export class Player {
     this.reset();
   }
   reset() {
-    this.position.set(this.level.spawn.x, 0, this.level.spawn.z);
+    this.position.set(this.level.spawn.x, this.level.spawn.y || 0, this.level.spawn.z);
     this.velocity.set(0, 0, 0);
     this.health = 100; this.armor = 75; this.stamina = 100;
     this.crouchToggle = false; this.crouched = false; this.aiming = false;
@@ -53,14 +53,23 @@ export class Player {
     if (consumeAction(input, 'jump') && this.grounded && !this.crouched && this.stamina >= 8) {
       this.velocity.y = 6.5; this.grounded = false; this.stamina -= 8;
     }
+    const height = this.crouched ? 1.2 : 1.78;
     const oldY = this.position.y;
-    this.velocity.y -= 18 * dt;
-    this.position.y += this.velocity.y * dt;
-    const floor = floorHeight(this.position, 0.3, oldY, this.position.y, this.level.colliders);
-    if (this.position.y <= floor && this.velocity.y <= 0) {
-      this.position.y = floor; this.velocity.y = 0; this.grounded = true;
-    } else this.grounded = false;
-    moveCapsule(this.position, this.velocity.x * dt, this.velocity.z * dt, 0.32, this.crouched ? 1.2 : 1.78, this.level.colliders, this.level.bounds);
+    const grounded = this.grounded;
+    moveCapsule(this.position, this.velocity.x * dt, this.velocity.z * dt, 0.32, height, this.level.colliders, this.level.bounds);
+    const support = surfaceHeight(this.level, this.position.x, this.position.z, oldY);
+    if (grounded && Number.isFinite(support) && Math.abs(support - oldY) <= 0.45 && this.velocity.y <= 0) {
+      this.position.y = support; this.velocity.y = 0; this.grounded = true;
+    } else {
+      this.velocity.y -= 18 * dt;
+      this.position.y += this.velocity.y * dt;
+      const ceiling = ceilingHeight(this.position, 0.3, height, oldY, this.position.y, this.level.colliders, this.level);
+      if (this.velocity.y > 0 && Number.isFinite(ceiling)) { this.position.y = ceiling - height - 0.01; this.velocity.y = 0; }
+      const floor = floorHeight(this.position, 0.3, oldY, this.position.y, this.level.colliders, this.level);
+      if (this.position.y <= floor && this.velocity.y <= 0) { this.position.y = floor; this.velocity.y = 0; this.grounded = true; }
+      else this.grounded = false;
+    }
+    if (this.position.y < -20) { this.position.set(this.level.spawn.x, this.level.spawn.y || 0, this.level.spawn.z); this.velocity.set(0, 0, 0); }
     this.speed = Math.hypot(this.velocity.x, this.velocity.z);
     this.heading = camera.yaw;
     this.model.group.rotation.y = this.heading;

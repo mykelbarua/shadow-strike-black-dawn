@@ -44,7 +44,39 @@ export function overlaps(position, radius, height, box) {
   return (position.x - x) ** 2 + (position.z - z) ** 2 < radius * radius;
 }
 
-export function moveCapsule(position, dx, dz, radius, height, boxes, bounds) {
+// Explicit surface metadata defines holes as well as overlapping floors.
+export function walkSurfaceHeight(surface, x, z) {
+  if (x < surface.minX || x > surface.maxX || z < surface.minZ || z > surface.maxZ) return -Infinity;
+  if (!surface.ramp) return surface.y;
+  const ramp = surface.ramp;
+  const t = Math.max(0, Math.min(1, ((ramp.axis === 'x' ? x : z) - ramp.start) / (ramp.end - ramp.start || 1)));
+  return ramp.from + (ramp.to - ramp.from) * t;
+}
+
+export function surfaceHeight(level, x, z, referenceY = 0) {
+  if (!Array.isArray(level.walkSurfaces)) return 0;
+  let floor = -Infinity;
+  for (const surface of level.walkSurfaces) {
+    const y = walkSurfaceHeight(surface, x, z);
+    if (y <= referenceY + 0.45 + 1e-8 && y > floor) floor = y;
+  }
+  return floor;
+}
+
+export function ceilingHeight(position, radius, height, oldY, newY, boxes, level) {
+  let ceiling = Infinity;
+  for (const box of boxes) {
+    if (position.x + radius <= box.minX || position.x - radius >= box.maxX || position.z + radius <= box.minZ || position.z - radius >= box.maxZ) continue;
+    if (box.minY >= oldY + height - 0.01 && box.minY <= newY + height) ceiling = Math.min(ceiling, box.minY);
+  }
+  for (const surface of level?.walkSurfaces || []) {
+    const y = walkSurfaceHeight(surface, position.x, position.z);
+    if (y >= oldY + height - 0.01 && y <= newY + height) ceiling = Math.min(ceiling, y);
+  }
+  return ceiling;
+}
+
+export function moveCapsule(position, dx, dz, radius, height, boxes, bounds, level) {
   // Axis separation permits sliding along cover without tunneling on slow frames.
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (radius * 0.7)));
   for (let i = 0; i < steps; i++) {
@@ -61,9 +93,10 @@ export function moveCapsule(position, dx, dz, radius, height, boxes, bounds) {
   }
 }
 
-export function floorHeight(position, radius, oldY, newY, boxes) {
-  let floor = 0;
-  for (const box of boxes) {
+export function floorHeight(position, radius, oldY, newY, boxes, level) {
+  const explicit = Array.isArray(level?.walkSurfaces);
+  let floor = explicit ? surfaceHeight(level, position.x, position.z, oldY - 0.45 + 1e-8) : 0;
+  for (const box of boxes || []) {
     if (box.maxY > oldY + 0.08 || box.maxY < newY) continue;
     if (position.x + radius > box.minX && position.x - radius < box.maxX && position.z + radius > box.minZ && position.z - radius < box.maxZ) floor = Math.max(floor, box.maxY);
   }
