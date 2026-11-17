@@ -53,7 +53,9 @@ export class Renderer {
     this.atmosphere = config;
     const scene = this.scene;
     scene.background.set(config.sky ?? '#0d1c29');
-    if (config.fog) { scene.fog.color.set(config.fog.color ?? '#142936'); scene.fog.density = config.fog.density ?? 0.012; }
+    const fog = config.fog ?? {};
+    scene.fog.color.set(fog.color ?? '#142936');
+    scene.fog.density = fog.density ?? 0.012;
     this.moon.color.set(config.sun?.color ?? '#bad8f2');
     this.moon.intensity = config.sun?.intensity ?? 3.2;
     this.moon.position.set(...(config.sun?.position ?? [-18, 35, 8]));

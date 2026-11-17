@@ -10,7 +10,7 @@ export const MISSIONS = Object.freeze([
     duration: '5–10 min', recommended: 'Kestrel AR-4 + Vesper P-9', evidenceTotal: 0,
     briefing: 'Captain Arin Vale has landed on the Vardonan coast. Intelligence officer Maya Rook went missing investigating the Dominion Front and a stolen energy device, the Helios Core. Secure Gate 03 to reach the city.',
     objective: 'Break the Dominion cordon', exit: { x: 0, y: 0, z: -29 },
-    map: { areas: [{ name: 'Landing pier', x: 0, z: 23 }, { name: 'Cargo lanes', x: -12, z: -5 }, { name: 'Gate 03', x: 0, z: -29 }], routes: [[{ x: 0, z: 23 }, { x: 0, z: 8 }, { x: -3, z: 0 }, { x: -3, z: -17 }, { x: 0, z: -29 }]] } },
+    map: { areas: [{ name: 'Landing pier', x: 0, z: 23 }, { name: 'Cargo lanes', x: -12, z: -5 }, { name: 'Gate 03', x: 0, z: -29 }], routes: [[{ x: 0, z: 23 }, { x: 0, z: 8 }, { x: -4, z: 0 }, { x: -4, z: -17 }, { x: 0, z: -29 }]] } },
   { id: 'broken-district', number: 2, title: 'Broken District', location: 'Aster Ward / Evacuation sector',
     description: 'Search the abandoned district for Maya’s contact and uncover why the evacuation was staged.',
     duration: '15–25 min target', recommended: 'Kestrel AR-4 + Vesper P-9', evidenceTotal: 3,

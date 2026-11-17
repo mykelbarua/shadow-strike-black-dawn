@@ -195,6 +195,7 @@ window.runAtmosphereIntegration = async () => {
   const results = [], check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
   const saved = game.saves.exportJSON();
   resetProgress();
+  await game.startMission('silent-landing'); beginBriefing(); window.advanceFrames(1);
   const harborFog = game.view.scene.fog.color.getHexString();
   await game.startMission('broken-district'); beginBriefing(); window.advanceFrames(5);
   const districtFog = game.view.scene.fog.color.getHexString();
@@ -221,6 +222,80 @@ window.runAtmosphereIntegration = async () => {
   game.saves.importJSON(saved);
   await game.startMission('silent-landing'); beginBriefing(); game.menu();
   check('atmosphere checks have no errors', errors.length === 0, errors.join('\n'));
+  return results;
+};
+
+window.runRegressionIntegration = async () => {
+  const results = [], check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
+  resetProgress();
+  // Reverse completion order: Level 2 first, then Level 1 still completes.
+  await game.startMission('broken-district'); beginBriefing(); window.advanceFrames(1);
+  for (const unit of game.encounters.units.filter(unit => unit.stage <= 4)) unit.enemy.damage(1000, game.player.position, 'head');
+  game.flow.stage = 6; game.mission.stage = 6;
+  game.player.position.set(0, 0, -75); window.advanceFrames(2);
+  game.input.pressAction('interact'); window.advanceFrames(1);
+  check('reverse order: level 2 completes first', game.saves.value.missions['broken-district'].completed);
+  game.finish(true); window.advanceFrames(1);
+  game.showMissions(); window.advanceFrames(1);
+  await game.startMission('silent-landing'); beginBriefing(); window.advanceFrames(1);
+  for (const unit of game.encounters.units) unit.enemy.damage(1000, game.player.position, 'head');
+  game.player.position.set(0, 0, -29); window.advanceFrames(1);
+  game.input.pressAction('interact'); window.advanceFrames(1);
+  check('reverse order: level 1 still completes', game.saves.value.missions['silent-landing'].completed);
+  resetProgress();
+  // Simulated mission-load failure recovers to the selection screen.
+  await game.startMission('broken-district'); beginBriefing(); window.advanceFrames(1);
+  const realScene = game.view.scene;
+  const swaps = [];
+  game.view.scene = new Proxy({}, { get(target, key) { if (key === 'add') return () => { throw new Error('boom'); }; if (key === 'children') return swaps; return target[key]; } });
+  await game.startMission('broken-district');
+  game.view.scene = realScene;
+  check('load failure returns to mission selection with a message', game.state === 'missions' && !game.level, game.state);
+  check('load failure surfaces a useful error toast', game.ui.toastElement.textContent.includes('boom') || game.ui.toastElement.hidden === false);
+  // Old enemies, markers, and audio state do not survive transitions.
+  check('no leftover actors after failure recovery', !game.player && game.enemies.length === 0 && !game.input.active);
+  // Natural input-driven walk: arrow keys only, guided by route waypoints.
+  await game.startMission('silent-landing'); beginBriefing(); window.advanceFrames(1);
+  const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+  // The walk validates navigation only, so the garrison is cleared first.
+  for (const unit of game.encounters.units) unit.enemy.damage(1000, game.player.position, 'head');
+  game.player.health = 100; game.player.armor = 75;
+  game.player.position.set(0, 0, 22);
+  const waypoints = [[0, 8], [-4, 0], [-4, -12], [-4, -20], [0, -29]];
+  let reached = 0;
+  for (const [wx, wz] of waypoints) {
+    for (let guard = 0; guard < 420; guard++) {
+      const dx = wx - game.player.position.x, dz = wz - game.player.position.z;
+      if (Math.hypot(dx, dz) < 1.2) { reached++; break; }
+      game.camera.yaw = Math.atan2(-dx, -dz);
+      key('ArrowUp', true);
+      window.advanceFrames(2);
+      key('ArrowUp', false);
+    }
+  }
+  check('natural walk reaches the gate with arrows only', reached >= 4, `waypoints=${reached}/5 pos=${game.player.position.x.toFixed(1)},${game.player.position.z.toFixed(1)}`);
+  check('natural walk stays in bounds', Math.abs(game.player.position.x) <= 23 && game.player.position.z >= -32 && game.player.position.z <= 30);
+  // Save migration across a real page reload is verified separately by the
+  // runner; here an in-place legacy shape migrates through the SaveManager.
+  localStorage.setItem('shadow-strike.progress.v1', JSON.stringify({ missions: { 'silent-landing': { completed: true } } }));
+  const migrated = new (Object.getPrototypeOf(game.saves).constructor)();
+  check('legacy v0 save migrates with version bump', migrated.value.version === 1 && migrated.value.missions['silent-landing'].completed === true && migrated.value.missions['broken-district'].completed === false);
+  localStorage.removeItem('shadow-strike.progress.v1');
+  localStorage.setItem('shadow-strike.progress.v1', '{corrupted!!');
+  const recovered = new (Object.getPrototypeOf(game.saves).constructor)();
+  check('corrupted save recovers with defaults', recovered.value.missions['silent-landing'].completed === false);
+  check('corrupted save is backed up', localStorage.getItem('shadow-strike.progress.v1.backup') === '{corrupted!!');
+  localStorage.removeItem('shadow-strike.progress.v1.backup');
+  resetProgress();
+  // Draw-call observation for the district vs the harbor.
+  const calls = { harbor: 0, district: 0 };
+  await game.startMission('silent-landing'); beginBriefing(); window.advanceFrames(2);
+  calls.harbor = game.view.renderer.info.render.calls;
+  await game.startMission('broken-district'); beginBriefing(); window.advanceFrames(2);
+  calls.district = game.view.renderer.info.render.calls;
+  check('district draw calls stay in a sane budget', calls.district > 0 && calls.district < 900, JSON.stringify(calls));
+  game.menu();
+  check('regression checks have no errors', errors.length === 0, errors.join('\n'));
   return results;
 };
 

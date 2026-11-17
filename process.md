@@ -128,6 +128,20 @@ Commit: `a79adb0` — `feat(ai): add level-2 enemy squads and encounters`
 
 ---
 
-## Step 8 — Graphics and atmosphere (in progress)
+## Step 8 — Graphics and atmosphere ✅
 
-Planned: district-specific lighting/atmosphere (dusk sky, fog, exposure), emergency beacons, searchlights, flickering interiors, smoke columns, region audio ambience, quality-scaled effect budgets, disposal verification.
+Commit: `6ca7e94` — `feat(graphics): polish broken district atmosphere`
+
+- `Renderer.applyAtmosphere(config)`: per-mission sky, fog color/density, sun color/intensity/position/target, hemisphere level, and exposure — the harbor keeps its defaults; `BrokenDistrict` declares a dusk identity (warm low sun `#d9a86c`, warm haze `#43444c` at 0.0085 density, exposure 1.18) applied on mission install and re-applied by quality changes.
+- District effects: two pulsing emergency beacons, two sweeping searchlights, three flickering interior lights (pharmacy/command/utility), 12 bounded smoke columns over the skyline, 24 drifting dust motes — all animated allocation-free and disabled on Low quality.
+- Region ambience: `AudioManager.setAmbience(profile)` — harbor keeps steady rain; the district trades it for a low wind bed (implemented with a low-passed noise source). Chosen on deployment per mission.
+- Disposal: all district lights/effects live in the level group and verify clean removal on unload; mission reload rebuilds the atmosphere.
+- Tests: 11 atmosphere browser checks (fog/exposure identity, beacon pulse, beam sweep, flickers, smoke bounds, ambience profiles, light disposal, reload rebuild); full chained regression 148 desktop checks across 10 suites; production build clean.
+
+**Committed locally. Nothing was pushed.**
+
+---
+
+## Step 9 — Full integration and regression fixes (in progress)
+
+Planned: complete playthroughs of both missions in both story orders, repeated mission switching, save migration, all weapons, all controls, map features, pause/checkpoint/game-over/completion, corrupted saves, simulated load failure, and a natural navigation pass.
