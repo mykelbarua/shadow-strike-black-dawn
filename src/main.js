@@ -16,8 +16,14 @@ window.addEventListener('unhandledrejection', event => record(errors, String(eve
 try {
   const game = new Game(document.querySelector('#game'), document.querySelector('#ui'));
   document.querySelector('#boot').remove();
-  // Read-only diagnostics also support repeatable browser validation.
-  window.shadowStrike = Object.freeze({ snapshot: () => ({ ...game.snapshot(), errors: [...errors], warnings: [...warnings] }) });
+  // Read-only diagnostics also support repeatable browser validation. The
+  // debug hook is dev-only: it lets the test runner pump the real loop on
+  // hosts that suspend animation frames, and is excluded from production.
+  const snapshot = () => ({ ...game.snapshot(), errors: [...errors], warnings: [...warnings] });
+  window.shadowStrike = Object.freeze({ snapshot });
+  if (import.meta.env.DEV) {
+    window.shadowStrikeDebug = { game, snapshot, step: count => { for (let i = 0; i < (count || 1); i++) game.tick(performance.now()); } };
+  }
   window.addEventListener('pagehide', () => game.dispose(), { once: true });
   const canvas = document.querySelector('#game');
   canvas.addEventListener('webglcontextlost', event => {

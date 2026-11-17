@@ -66,6 +66,20 @@ export class Game {
     this.input.onBlur = () => this.pause();
     this.input.onFallback = () => this.ui.showToast('Mouse capture unavailable. Move the cursor over the scene to look; Esc pauses.', 6);
     this.tick = this.tick.bind(this);
+    // Render-loop watchdog: some hosts (embedded panes, background tabs)
+    // stop delivering animation frames without firing a clean
+    // visibilitychange. The audio engine keeps playing, the last frame
+    // stays on screen, and the game looks frozen. Detect the stall and
+    // auto-pause so returning to the tab shows a clean Resume screen.
+    this.lastTickWall = performance.now();
+    if (!window.__deterministicHarness) {
+      this.watchdog = setInterval(() => {
+        if (this.state === 'playing' && performance.now() - this.lastTickWall > 2500) {
+          this.pause();
+          this.ui.showToast('The window stopped drawing, so the operation was paused. Click Resume to continue.', 8);
+        }
+      }, 1000);
+    }
     this.ui.setScreen('menu');
     this.camera.menu(0, this.settings.value.reducedMotion);
     this.level.update(0, 0, this.settings.value.quality);
@@ -215,6 +229,7 @@ export class Game {
     this.audio.shot(false, distance, pan);
   }
   tick(timestamp) {
+    this.lastTickWall = performance.now();
     const rawDt = Math.max(0.001, (timestamp - (this.lastFrame || timestamp - 16.67)) / 1000);
     const dt = Math.min(0.04, rawDt);
     this.lastFrame = timestamp; this.time += dt;
@@ -286,6 +301,7 @@ export class Game {
   }
   dispose() {
     cancelAnimationFrame(this.frame);
+    clearInterval(this.watchdog);
     this.mission.dispose(); this.map.dispose(); this.touch.dispose(); this.input.dispose(); this.ui.dispose();
     this.effects.dispose(); this.audio.dispose(); this.player?.dispose(); this.level?.dispose(); this.view.dispose();
   }

@@ -1,8 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shadow Strike integration harness</title></head>
-<body><main id="app"><canvas id="game" tabindex="0" aria-label="Shadow Strike 3D game. Use WASD to move and mouse to look."></canvas><div id="ui"></div><div id="boot">TEST HARNESS</div></main>
+<body><main id="app"><canvas id="game" tabindex="0" aria-label="Shadow Strike 3D game. Use WASD to move and mouse to look."></canvas><div id="ui"></div><div id="boot">TEST HARNESS</div>
+<div class="harness-banner" role="note"><strong>AUTOMATED TEST HARNESS</strong><span>The game does not animate on this page — the frame loop is manually driven by the test suites. To play, open the root URL: <a href="/">http://127.0.0.1:5180/</a></span></div></main>
 <script>
 // Test-only deterministic frame driver for hosts that suspend hidden webviews.
+window.__deterministicHarness = true;
 let frameCallback, clock = 0;
 window.requestAnimationFrame = callback => { frameCallback = callback; return 1; };
 window.cancelAnimationFrame = () => { frameCallback = null; };
