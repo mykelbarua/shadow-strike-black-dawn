@@ -14,18 +14,26 @@ export class TouchControls {
     this.element.innerHTML = `
       <div class="touch-look" data-touch="look" aria-label="Drag to look"><span>DRAG TO LOOK</span></div>
       <div class="touch-stick" data-touch="move" role="group" aria-label="Movement joystick"><i></i><span>MOVE</span></div>
-      <div class="touch-utility"><button data-key="KeyV" aria-label="Toggle first-person aim">VIEW</button><button data-key="KeyX" aria-label="Switch camera shoulder">SHOULDER</button><button data-key="KeyB" aria-label="Change fire mode">MODE</button></div>
-      <div class="touch-actions">
-        <button class="touch-fire" data-touch="fire" aria-label="Fire weapon">FIRE</button>
-        <button data-toggle="aim" aria-label="Toggle aiming" aria-pressed="false">AIM</button>
-        <button data-key="KeyR" aria-label="Reload weapon">RELOAD</button>
-        <button data-key="Space" aria-label="Jump">JUMP</button>
-        <button data-key="KeyC" aria-label="Toggle crouch" aria-pressed="false">CROUCH</button>
-        <button data-toggle="sprint" aria-label="Toggle sprint" aria-pressed="false">SPRINT</button>
-        <button data-key="Digit1" aria-label="Equip rifle">RIFLE</button>
-        <button data-key="Digit2" aria-label="Equip pistol">PISTOL</button>
+      <div class="touch-utility">
+        <button data-action-id="view" aria-label="Toggle first-person aim">VIEW</button>
+        <button data-action-id="shoulder" aria-label="Switch camera shoulder">SHOULDER</button>
+        <button data-action-id="fireMode" aria-label="Change fire mode">MODE</button>
+        <button data-action-id="cycleWeapon" aria-label="Cycle weapon">CYCLE</button>
+        <button data-action-id="map" aria-label="Open map" hidden>MAP</button>
+        <button data-action-id="route" aria-label="Toggle route guidance" hidden>ROUTE</button>
+        <button data-action-id="flashlight" aria-label="Toggle flashlight" hidden>LIGHT</button>
       </div>
-      <button class="touch-extract" data-key="KeyE" aria-label="Secure gate and extract" hidden>EXTRACT ↗</button>`;
+      <div class="touch-actions">
+        <button class="touch-fire" data-touch="fire" data-action-id="fire" aria-label="Fire weapon">FIRE</button>
+        <button data-toggle="aim" data-action-id="aim" aria-label="Toggle aiming" aria-pressed="false">AIM</button>
+        <button data-action-id="reload" aria-label="Reload weapon">RELOAD</button>
+        <button data-action-id="jump" aria-label="Jump">JUMP</button>
+        <button data-action-id="crouch" aria-label="Toggle crouch" aria-pressed="false">CROUCH</button>
+        <button data-toggle="sprint" data-action-id="sprint" aria-label="Toggle sprint" aria-pressed="false">SPRINT</button>
+        <button data-action-id="equip1" aria-label="Equip rifle">RIFLE</button>
+        <button data-action-id="equip2" aria-label="Equip pistol">PISTOL</button>
+      </div>
+      <button class="touch-extract" data-action-id="interact" aria-label="Interact: secure gate and extract" hidden>EXTRACT ↗</button>`;
     root.querySelector('[data-screen="playing"]').append(this.element);
     this.stick = this.element.querySelector('.touch-stick'); this.knob = this.stick.querySelector('i');
     this.extract = this.element.querySelector('.touch-extract');
@@ -43,8 +51,8 @@ export class TouchControls {
   setEnabled(enabled) { this.element.hidden = !enabled; this.element.closest('#ui').dataset.touch = String(enabled); }
   start(event) {
     if (!this.input.active || event.pointerType === 'mouse' && !this.input.touchMode) return;
-    const target = event.target.closest('[data-touch],[data-key],[data-toggle]');
-    if (!target || target.disabled) return;
+    const target = event.target.closest('[data-touch],[data-action-id],[data-toggle]');
+    if (!target || target.disabled || target.hidden) return;
     event.preventDefault(); event.stopPropagation(); this.input.setTouchMode(true);
     const action = target.dataset.touch;
     if ((action === 'move' || action === 'look') && [...this.pointers.values()].some(value => value.action === action)) return;
@@ -55,10 +63,10 @@ export class TouchControls {
     if (action === 'move') {
       const rect = target.getBoundingClientRect(); point.cx = rect.x + rect.width / 2; point.cy = rect.y + rect.height / 2; point.radius = rect.width * 0.36;
       this.updateStick(point, event);
-    } else if (action === 'fire') { this.input.touchFire = true; this.input.pressed.add('Fire'); this.input.touchSprint = false; }
-    else if (target.dataset.key) this.input.pressed.add(target.dataset.key);
-    else if (target.dataset.toggle === 'aim') { this.input.touchAim = !this.input.touchAim; this.input.touchSprint = false; }
-    else if (target.dataset.toggle === 'sprint') { this.input.touchSprint = !this.input.touchSprint; if (this.input.touchSprint) this.input.touchAim = false; }
+    } else if (action === 'fire') { this.input.touchFire = true; this.input.pressAction('fire'); this.input.touchSprint = false; }
+    else if (target.dataset.toggle === 'aim') { this.input.touchAim = !this.input.touchAim; this.input.touchSprint = false; this.input.pressAction('aim'); }
+    else if (target.dataset.toggle === 'sprint') { this.input.touchSprint = !this.input.touchSprint; if (this.input.touchSprint) this.input.touchAim = false; this.input.pressAction('sprint'); }
+    else if (target.dataset.actionId) this.input.pressAction(target.dataset.actionId);
   }
   updateStick(point, event) {
     const dx = event.clientX - point.cx, dy = event.clientY - point.cy;
@@ -92,7 +100,7 @@ export class TouchControls {
       const active = button.dataset.toggle === 'aim' ? data.aiming : button.dataset.toggle === 'sprint' ? this.input.touchSprint : data.crouched;
       button.setAttribute('aria-pressed', String(active));
     }
-    for (const button of this.element.querySelectorAll('[data-key^="Digit"]')) button.classList.toggle('selected', button.dataset.key === `Digit${data.weaponSlot + 1}`);
+    for (const button of this.element.querySelectorAll('[data-action-id="equip1"],[data-action-id="equip2"]')) button.classList.toggle('selected', button.dataset.actionId === `equip${data.weaponSlot + 1}`);
   }
   reset() {
     const pointers = [...this.pointers.entries()]; this.pointers.clear();

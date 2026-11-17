@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import { CharacterModel } from '../rendering/CharacterModel.js';
 import { moveCapsule, floorHeight, overlaps } from '../world/Collision.js';
+import { DEFAULT_BINDINGS } from '../input/bindings.js';
+
+function actionDown(input, action) {
+  return input.actionDown ? input.actionDown(action) : DEFAULT_BINDINGS[action].some(code => input.down?.(code));
+}
+function consumeAction(input, action) {
+  return input.consumeAction ? input.consumeAction(action) : DEFAULT_BINDINGS[action].some(code => input.consume?.(code));
+}
 
 export class Player {
   constructor(scene, level) {
@@ -23,15 +31,15 @@ export class Player {
     this.model.group.rotation.set(0, 0, 0);
   }
   update(dt, input, camera, time) {
-    if (input.consume('KeyC')) this.crouchToggle = !this.crouchToggle;
-    const wantsCrouch = this.crouchToggle || input.down('ControlLeft') || input.down('ControlRight');
+    if (consumeAction(input, 'crouch')) this.crouchToggle = !this.crouchToggle;
+    const wantsCrouch = this.crouchToggle || actionDown(input, 'crouchHold');
     if (wantsCrouch) this.crouched = true;
     else if (!this.level.colliders.some(box => overlaps(this.position, 0.32, 1.78, box))) this.crouched = false;
-    this.aiming = input.aim;
-    const forward = (input.down('KeyW') ? 1 : 0) - (input.down('KeyS') ? 1 : 0) + (input.moveY || 0);
-    const side = (input.down('KeyD') ? 1 : 0) - (input.down('KeyA') ? 1 : 0) + (input.moveX || 0);
+    this.aiming = Boolean(input.aim || actionDown(input, 'aim'));
+    const forward = (actionDown(input, 'forward') ? 1 : 0) - (actionDown(input, 'backward') ? 1 : 0) + (input.moveY || 0);
+    const side = (actionDown(input, 'right') ? 1 : 0) - (actionDown(input, 'left') ? 1 : 0) + (input.moveX || 0);
     const moving = forward !== 0 || side !== 0;
-    this.sprinting = moving && input.down('ShiftLeft') && !this.aiming && !this.crouched && this.stamina > 1;
+    this.sprinting = moving && (actionDown(input, 'sprint') || input.touchSprint) && !this.aiming && !this.crouched && this.stamina > 1;
     let speed = this.sprinting ? 6.4 : this.crouched ? 1.7 : this.aiming ? 2.0 : 3.7;
     this.stamina = THREE.MathUtils.clamp(this.stamina + dt * (this.sprinting ? -18 : 13), 0, 100);
     if (this.stamina < 1) this.sprinting = false;
@@ -42,7 +50,7 @@ export class Player {
     const blend = 1 - Math.exp(-14 * dt);
     this.velocity.x += (targetX - this.velocity.x) * blend;
     this.velocity.z += (targetZ - this.velocity.z) * blend;
-    if (input.consume('Space') && this.grounded && !this.crouched && this.stamina >= 8) {
+    if (consumeAction(input, 'jump') && this.grounded && !this.crouched && this.stamina >= 8) {
       this.velocity.y = 6.5; this.grounded = false; this.stamina -= 8;
     }
     const oldY = this.position.y;

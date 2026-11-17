@@ -1,5 +1,9 @@
 const emblem = `<svg viewBox="0 0 50 60" aria-hidden="true"><path d="M29 3 8 32h15l-3 25 23-34H28Z" fill="currentColor"/><path d="M3 8v42M47 8v42" fill="none" stroke="currentColor" stroke-width="1"/></svg>`;
-const controls = [['W A S D', 'Move'], ['MOUSE', 'Look'], ['LEFT MOUSE', 'Fire'], ['RIGHT MOUSE', 'Hold aim'], ['SHIFT', 'Hold sprint'], ['C / CTRL', 'Toggle / hold crouch'], ['SPACE', 'Jump onto low cover'], ['R', 'Reload'], ['1 / 2 · WHEEL', 'Switch rifle / pistol'], ['B', 'Cycle fire mode'], ['V', 'First-person aim'], ['X', 'Switch shoulder'], ['E', 'Extract at cleared gate'], ['ESC', 'Pause'], ['F3', 'Performance readout']];
+import { DEFAULT_BINDINGS } from '../input/bindings.js';
+
+const actionNames = { forward: 'Move forward', backward: 'Move backward', left: 'Move left', right: 'Move right', fire: 'Fire', cycleWeapon: 'Next weapon', sprint: 'Sprint', reload: 'Reload', jump: 'Jump', crouch: 'Toggle crouch', crouchHold: 'Hold crouch', fireMode: 'Fire mode', view: 'First-person aim', shoulder: 'Camera shoulder', interact: 'Interact', equip1: 'Equip rifle', equip2: 'Equip pistol' };
+const keyLabel = code => code.startsWith('Arrow') ? code.slice(5) : code.replace(/^Key|^Digit/, '').replace(/^(Shift|Control)(Left|Right)$/, '$1').replace('Escape', 'Esc');
+const label = (bindings, action) => (bindings[action] || []).map(keyLabel).join(' / ') || '—';
 
 export class UIManager {
   constructor(root, callbacks, settings) {
@@ -27,7 +31,7 @@ export class UIManager {
         <div class="interaction" data-hud="interaction" hidden></div>
         <div class="vitals"><div class="vitals-heading"><span>VALE</span><b data-hud="stance">STANDING</b></div><div class="health-row"><span>+</span><strong data-hud="health">100</strong><small>VITALS</small></div><div class="health-track"><i data-hud="healthBar"></i></div><div class="secondary-vital"><span>ARMOR <b data-hud="armor">75</b></span><div><i data-hud="armorBar"></i></div></div><div class="secondary-vital stamina"><span>STAMINA</span><div><i data-hud="staminaBar"></i></div></div></div>
         <div class="weapon-hud"><div class="weapon-name" data-hud="weaponName">KESTREL AR-4</div><div class="ammo"><strong data-hud="ammo">30</strong><span>/ <b data-hud="reserve">150</b></span><small data-hud="fireMode">AUTO</small></div><div class="reload-track" data-hud="reloadTrack" hidden><i data-hud="reloadBar"></i><span>RELOADING</span></div><div class="weapon-slots"><span data-hud="slot0">1 &nbsp; AR-4</span><span data-hud="slot1">2 &nbsp; P-9</span></div></div>
-        <div class="control-hint">WASD <span>MOVE</span> &nbsp; RMB <span>AIM</span> &nbsp; R <span>RELOAD</span> &nbsp; C <span>CROUCH</span></div>
+        <div class="control-hint">ARROWS MOVE · TAB FIRE · SHIFT WEAPON · X SPRINT · RMB AIM</div>
       </section>
       <section class="overlay screen" data-screen="paused" hidden><div class="overlay-card"><div class="eyebrow">CONNECTION HELD</div><h2>OPERATION<br>PAUSED</h2><p>Take a breath. The checkpoint can wait.</p><button class="primary" data-action="resume">RESUME OPERATION <b>↗</b></button><div class="overlay-actions"><button data-action="restart">Restart checkpoint</button><button data-action="manual">Field manual</button><button data-action="settings">Settings</button><button data-action="menu">Return to main menu</button></div></div></section>
       <section class="overlay screen" data-screen="result" hidden><div class="overlay-card result-card"><div class="eyebrow" data-hud="resultEyebrow">SIGNAL LOST</div><h2 data-hud="resultTitle">OPERATOR<br>DOWN</h2><p data-hud="resultCopy">Regroup and find another approach.</p><div class="result-stats"><div><strong data-hud="resultKills">0 / 6</strong><span>GUARDS NEUTRALIZED</span></div><div><strong data-hud="resultTime">00:00</strong><span>TIME IN FIELD</span></div><div><strong data-hud="resultAccuracy">0%</strong><span>ACCURACY</span></div></div><button class="primary" data-action="restart">REDEPLOY <b>↗</b></button><button class="text-button" data-action="menu">RETURN TO MAIN MENU <span>↗</span></button></div></section>
@@ -47,7 +51,12 @@ export class UIManager {
       if (!button) return;
       event.stopPropagation();
       const action = button.dataset.action;
-      if (action === 'settings' || action === 'manual') this.openModal(action);
+      if (action === 'bind') {
+        this.captureBinding = button.dataset.bind;
+        button.textContent = 'PRESS A KEY… (ESC CANCEL)';
+      } else if (action === 'restore-bindings') {
+        this.captureBinding = null; callbacks.onSettings({ bindings: DEFAULT_BINDINGS });
+      } else if (action === 'settings' || action === 'manual') this.openModal(action);
       else if (action === 'close') this.closeModal();
       else callbacks[{ start: 'onStart', resume: 'onResume', restart: 'onRestart', menu: 'onMenu', pause: 'onPause' }[action]]?.();
     });
@@ -59,6 +68,17 @@ export class UIManager {
     });
     this.keyHandler = event => {
       if (!this.modal) return;
+      if (this.captureBinding) {
+        event.preventDefault(); event.stopImmediatePropagation();
+        if (event.code === 'Escape') { this.captureBinding = null; this.setSettings(this.settings); return; }
+        if (event.repeat || event.altKey || event.metaKey || event.ctrlKey || !/^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Space|Tab|Shift(Left|Right)|Control(Left|Right))$/.test(event.code)) return;
+        const action = this.captureBinding;
+        const conflict = Object.entries(this.settings.bindings).find(([other, codes]) => other !== action && codes.includes(event.code));
+        if (conflict) { this.showToast(`That key is used by ${actionNames[conflict[0]] || conflict[0]}. Choose another key.`); return; }
+        this.captureBinding = null;
+        this.callbacks.onSettings({ bindings: { ...this.settings.bindings, [action]: [event.code] } });
+        this.setSettings(this.settings); return;
+      }
       if (event.code === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); this.closeModal(); }
       if (event.code === 'Tab') {
         const focusable = [...this.backdrop.querySelectorAll('button,input,select')];
@@ -71,7 +91,7 @@ export class UIManager {
   }
   get modalOpen() { return Boolean(this.modal); }
   setScreen(name, data = {}) {
-    this.closeModal(); this.screen = name;
+    this.closeModal(false); this.screen = name;
     this.root.dataset.state = name;
     for (const screen of this.screens) screen.hidden = screen.dataset.screen !== (name === 'dead' || name === 'cleared' ? 'result' : name);
     if (name === 'dead' || name === 'cleared') {
@@ -83,23 +103,37 @@ export class UIManager {
       this.refs.resultTime.textContent = this.formatTime(data.elapsed || 0);
       this.refs.resultAccuracy.textContent = `${Math.round(data.accuracy || 0)}%`;
     }
+    if (name !== 'playing') this.screens.find(element => !element.hidden)?.querySelector('button')?.focus();
   }
   openModal(type) {
+    this.captureBinding = null;
     this.modal = type; this.previousFocus = document.activeElement; this.backdrop.hidden = false;
     this.root.querySelector('#modal-title').textContent = type === 'manual' ? 'FIELD MANUAL' : 'SETTINGS';
     if (type === 'manual') {
-      this.modalBody.innerHTML = `<p class="manual-intro">Neutralize six Dominion guards, then reach the illuminated north gate and press E or tap EXTRACT to leave. Cover blocks bullets and enemy sight. Move quietly to delay detection.</p><div class="controls-grid">${controls.map(([key, label]) => `<div><kbd>${key}</kbd><span>${label}</span></div>`).join('')}</div><p class="manual-note">On mobile: use the left stick to move and drag the right side to look. Hold FIRE (drag it to aim while firing), tap AIM or SPRINT to toggle, and use RELOAD, JUMP, CROUCH, RIFLE, PISTOL and EXTRACT. Landscape is recommended. On desktop: click Deploy to capture the mouse. If capture is unavailable, move the cursor over the scene to look. Esc releases the mouse and pauses. Phase 1–2 includes a combat encounter; campaign missions follow in later phases.</p>`;
+      this.modalBody.innerHTML = `<p class="manual-intro">Neutralize six Dominion guards, then reach the illuminated north gate and press E or tap EXTRACT to leave. Cover blocks bullets and enemy sight. Move quietly to delay detection.</p><div class="controls-grid">${Object.entries(actionNames).map(([action, name]) => `<div><kbd>${label(this.settings.bindings, action)}</kbd><span>${name}</span></div>`).join('')}<div><kbd>MOUSE / RMB</kbd><span>Look / aim</span></div><div><kbd>ESC / F3</kbd><span>Pause / performance</span></div></div><p class="manual-note">On mobile: use the left stick to move and drag the right side to look. Hold FIRE (drag it to aim while firing), tap AIM or SPRINT to toggle, and use RELOAD, JUMP, CROUCH, RIFLE, PISTOL and EXTRACT. Landscape is recommended. On desktop: click Deploy to capture the mouse. If capture is unavailable, move the cursor over the scene to look. Esc releases the mouse and pauses. Phase 1–2 includes a combat encounter; campaign missions follow in later phases.</p>`;
     } else {
       const range = (key, label, min, max, step) => `<label class="setting-row"><span>${label}<output data-output="${key}"></output></span><input aria-label="${label}" type="range" data-setting="${key}" min="${min}" max="${max}" step="${step}"></label>`;
       const checkbox = (key, label) => `<label class="setting-check"><span>${label}</span><input type="checkbox" data-setting="${key}"></label>`;
       this.modalBody.innerHTML = `<div class="settings-section">RENDERING & CONTROLS</div><label class="setting-row"><span>Graphics preset</span><select aria-label="Graphics preset" data-setting="quality"><option value="low">Low — performance</option><option value="medium">Medium — balanced</option><option value="high">High — detail</option></select></label>${range('sensitivity', 'Mouse sensitivity', 0.2, 3, 0.1)}${range('touchSensitivity', 'Touch sensitivity', 0.2, 3, 0.1)}${range('fov', 'Field of view', 50, 90, 1)}${checkbox('invertY', 'Invert vertical look')}${checkbox('reducedMotion', 'Reduced camera motion')}${checkbox('showFps', 'Performance readout')}<div class="settings-section">AUDIO</div>${range('master', 'Master volume', 0, 1, 0.05)}${range('music', 'Atmosphere volume', 0, 1, 0.05)}${range('effects', 'Effects volume', 0, 1, 0.05)}${checkbox('mute', 'Mute all audio')}<p class="manual-note">Presets adjust resolution, shadows, draw distance, and rain density. Audio begins after deployment. All sound is synthesized locally.</p>`;
+      const bindingSection = document.createElement('div');
+      bindingSection.className = 'binding-settings';
+      bindingSection.innerHTML = `<div class="settings-section">KEYBOARD BINDINGS</div><p class="manual-note">Select a binding, then press a key. Escape cancels. Tab fires only during active gameplay; menus retain keyboard navigation.</p>${Object.entries(actionNames).map(([action, name]) => `<div class="binding-row"><span>${name}</span><button data-action="bind" data-bind="${action}">${label(this.settings.bindings, action)}</button></div>`).join('')}<button class="text-button" data-action="restore-bindings">Restore Defaults</button>`;
+      this.modalBody.append(bindingSection);
       this.setSettings(this.settings);
     }
     this.backdrop.querySelector('.close-modal').focus();
   }
-  closeModal() { if (!this.backdrop) return; this.backdrop.hidden = true; this.modal = null; this.previousFocus?.focus?.(); }
+  closeModal(restoreFocus = true) {
+    if (!this.backdrop) return;
+    const wasOpen = this.modal;
+    this.backdrop.hidden = true; this.modal = null; this.captureBinding = null;
+    if (restoreFocus && wasOpen && this.previousFocus?.isConnected) this.previousFocus.focus();
+    this.previousFocus = null;
+  }
   setSettings(settings) {
     this.settings = settings;
+    this.root.querySelector('.control-hint').textContent = `${label(settings.bindings, 'forward')} / ${label(settings.bindings, 'backward')} / ${label(settings.bindings, 'left')} / ${label(settings.bindings, 'right')} MOVE · ${label(settings.bindings, 'fire')} FIRE · ${label(settings.bindings, 'cycleWeapon')} WEAPON · ${label(settings.bindings, 'reload')} RELOAD`;
+    this.modalBody.querySelectorAll('[data-bind]').forEach(button => { button.textContent = label(settings.bindings, button.dataset.bind); });
     this.modalBody.querySelectorAll('[data-setting]').forEach(input => {
       const key = input.dataset.setting;
       if (input.type === 'checkbox') input.checked = settings[key]; else input.value = settings[key];

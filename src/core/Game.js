@@ -18,6 +18,7 @@ export class Game {
   constructor(canvas, root) {
     this.input = new InputManager(canvas);
     this.settings = new SettingsManager(this.input.touchMode);
+    this.input.setBindings(this.settings.value.bindings);
     this.view = new Renderer(canvas, this.settings.value);
     this.level = new Level(this.view.scene);
     this.player = new Player(this.view.scene, this.level);
@@ -53,6 +54,7 @@ export class Game {
     const settings = this.settings.update(patch);
     this.view.applySettings(settings); this.audio.applySettings(settings); this.ui.setSettings(settings);
     this.touch.settings = settings;
+    this.input.setBindings(settings.bindings);
     if (!this.settings.storageAvailable) this.ui.showToast('Browser storage is unavailable. Settings apply for this session.');
   }
   start() {
@@ -119,8 +121,8 @@ export class Game {
     const dt = Math.min(0.04, rawDt);
     this.lastFrame = timestamp; this.time += dt;
     this.fps += (1 / rawDt - this.fps) * 0.04;
-    if (this.input.consume('F3')) this.applySettings({ showFps: !this.settings.value.showFps });
-    if (this.input.consume('Escape') && !this.ui.modalOpen && this.state === 'playing') this.pause();
+    if (this.input.consumeAction('performance')) this.applySettings({ showFps: !this.settings.value.showFps });
+    if (this.input.consumeAction('pause') && !this.ui.modalOpen && this.state === 'playing') this.pause();
     if (this.state === 'playing') {
       this.elapsed += dt;
       this.player.update(dt, this.input, this.camera, this.time);
@@ -136,7 +138,7 @@ export class Game {
       const cleared = this.weapons.kills === this.enemies.length;
       this.level.exitMarker.visible = cleared;
       if (this.player.health <= 0) this.finish(false);
-      else if (cleared && this.nearExit && this.input.consume('KeyE')) this.finish(true);
+      else if (cleared && this.nearExit && this.input.consumeAction('interact')) this.finish(true);
       if (!document.hidden && this.fps < 30) this.lowFpsTime += rawDt; else this.lowFpsTime = 0;
       if (this.lowFpsTime > 10 && !this.suggested && this.settings.value.quality !== 'low') {
         this.suggested = true; this.ui.showToast('Performance is low. Try the Low graphics preset in Settings.', 8);
@@ -153,7 +155,7 @@ export class Game {
       alert: this.enemies.reduce((max, enemy) => enemy.health > 0 ? Math.max(max, enemy.detection) : max, 0),
       compass: ((this.camera.yaw * -180 / Math.PI) % 360 + 360) % 360,
       elapsed: this.elapsed, shots: this.weapons.shots, accuracy: this.weapons.accuracy,
-      interaction: this.weapons.kills === this.enemies.length && this.nearExit ? (this.input.touchMode ? 'TAP EXTRACT TO SECURE GATE' : '[ E ] SECURE GATE & EXTRACT') : '',
+      interaction: this.weapons.kills === this.enemies.length && this.nearExit ? (this.input.touchMode ? 'TAP EXTRACT TO SECURE GATE' : `[ ${this.input.bindingLabel('interact')} ] SECURE GATE & EXTRACT`) : '',
       fps: this.fps, drawCalls: this.view.renderer.info.render.calls,
       triangles: this.view.renderer.info.render.triangles, particles: this.effects.active, pointerLocked: this.input.locked,
     });

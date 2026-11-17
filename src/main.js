@@ -1,5 +1,6 @@
 import './style.css';
 import './mobile.css';
+import './ui/mission.css';
 import { Game } from './core/Game.js';
 
 const errors = [];

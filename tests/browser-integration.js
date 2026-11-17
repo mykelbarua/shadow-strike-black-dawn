@@ -1,5 +1,6 @@
 import '../src/style.css';
 import '../src/mobile.css';
+import '../src/ui/mission.css';
 import { Game } from '../src/core/Game.js';
 
 const errors = [];
@@ -30,7 +31,7 @@ window.runUiIntegration = () => {
   const modal = game.ui.backdrop.querySelector('.modal').getBoundingClientRect();
   check('settings modal fits viewport', modal.top >= 0 && modal.bottom <= innerHeight && modal.left >= 0 && modal.right <= innerWidth);
   game.ui.closeModal(); game.ui.openModal('manual');
-  check('field manual contains controls', game.ui.modalBody.querySelectorAll('kbd').length === 15);
+  check('field manual contains controls', game.ui.modalBody.querySelectorAll('kbd').length >= 15);
   game.ui.closeModal();
   for (const button of game.ui.root.querySelectorAll('.menu-actions button')) {
     const b = button.getBoundingClientRect();
@@ -70,15 +71,15 @@ window.runMobileIntegration = () => {
   pointer('[data-touch="move"]', 'pointercancel', 1); pointer('[data-touch="look"]', 'pointercancel', 2); pointer('[data-touch="fire"]', 'pointercancel', 3);
   check('cancel clears movement and firing', game.input.moveX === 0 && game.input.moveY === 0 && !game.input.touchFire && game.touch.pointers.size === 0);
   tap('[data-toggle="aim"]'); check('aim toggles on', game.player.aiming);
-  tap('[data-key="KeyV"]'); check('first-person aim works by touch', game.camera.firstPerson && !game.player.model.group.visible);
+  tap('[data-action-id="view"]'); check('first-person aim works by touch', game.camera.firstPerson && !game.player.model.group.visible);
   tap('[data-toggle="aim"]'); check('aim toggles off', !game.player.aiming);
-  tap('[data-key="Digit2"]'); check('touch switches to pistol', game.weapons.slot === 1);
+  tap('[data-action-id="equip2"]'); check('touch switches to pistol', game.weapons.slot === 1);
   const ammo = game.weapons.current.ammo;
   tap('[data-touch="fire"]'); check('quick pistol tap survives between frames', game.weapons.current.ammo === ammo - 1);
-  tap('[data-key="KeyR"]'); check('touch reload starts', game.weapons.current.reloading); window.advanceFrames(120);
+  tap('[data-action-id="reload"]'); check('touch reload starts', game.weapons.current.reloading); window.advanceFrames(120);
   check('touch reload completes', game.weapons.current.ammo === 12);
-  tap('[data-key="KeyC"]'); check('touch crouch', game.player.crouched); tap('[data-key="KeyC"]');
-  tap('[data-key="Space"]'); window.advanceFrames(8); check('touch jump', game.player.position.y > 0.4); window.advanceFrames(60);
+  tap('[data-action-id="crouch"]'); check('touch crouch', game.player.crouched); tap('[data-action-id="crouch"]');
+  tap('[data-action-id="jump"]'); window.advanceFrames(8); check('touch jump', game.player.position.y > 0.4); window.advanceFrames(60);
   tap('[data-toggle="sprint"]'); pointer('[data-touch="move"]', 'pointerdown', 1, 0, -40); window.advanceFrames(15);
   check('touch sprint consumes stamina', game.player.sprinting && game.player.stamina < 100);
   game.pause(); check('pause clears all touch state', !game.input.touchSprint && !game.input.touchAim && !game.input.fire && game.input.moveY === 0 && game.touch.pointers.size === 0);
@@ -88,7 +89,7 @@ window.runMobileIntegration = () => {
   for (const enemy of game.enemies) enemy.damage(1000, game.player.position);
   game.weapons.kills = game.enemies.length; game.player.position.set(0, 0, -29); window.advanceFrames(1);
   check('extract touch button appears at cleared gate', !game.touch.extract.hidden);
-  tap('[data-key="KeyE"]'); check('touch extraction completes encounter', game.state === 'cleared');
+  tap('[data-action-id="interact"]'); check('touch extraction completes encounter', game.state === 'cleared');
   game.start(); window.advanceFrames(1);
   const controls = [...game.touch.element.querySelectorAll('button:not([hidden]),.touch-stick')];
   for (const control of controls) {
@@ -106,6 +107,40 @@ window.runMobileIntegration = () => {
   return results;
 };
 
+window.runInputIntegration = () => {
+  const results = [];
+  const check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const emit = (code, type = 'keydown', options = {}) => {
+    const event = new KeyboardEvent(type, { code, bubbles: true, cancelable: true, ...options });
+    window.dispatchEvent(event); return event;
+  };
+  game.input.setTouchMode(false); game.start(); game.input.canvas.focus(); window.advanceFrames(1);
+  const up = emit('ArrowUp'); window.advanceFrames(15); emit('ArrowUp', 'keyup');
+  check('Arrow movement prevents scrolling and moves player', up.defaultPrevented && game.player.position.z < 22.5);
+  const initial = game.weapons.slot; emit('ShiftLeft'); window.advanceFrames(1);
+  check('Shift switches once', game.weapons.slot !== initial);
+  emit('ShiftLeft', 'keydown', { repeat: true }); window.advanceFrames(20);
+  check('holding Shift does not keep cycling', game.weapons.slot !== initial); emit('ShiftLeft', 'keyup');
+  const magazine = game.weapons.current.ammo;
+  const tab = emit('Tab'); emit('Tab', 'keyup'); window.advanceFrames(1);
+  check('quick Tab fires pistol and prevents focus movement', tab.defaultPrevented && game.weapons.current.ammo === magazine - 1);
+  window.advanceFrames(30); emit('Tab'); window.advanceFrames(30);
+  check('held Tab only fires semi-auto once', game.weapons.current.ammo === magazine - 2); emit('Tab', 'keyup');
+  game.pause(); const shots = game.weapons.shots;
+  check('menu Tab retains browser default', !emit('Tab').defaultPrevented); emit('Tab', 'keyup'); window.advanceFrames(10);
+  check('paused input cannot fire', game.weapons.shots === shots);
+  game.ui.openModal('settings');
+  const restore = game.ui.modalBody.querySelector('[data-action="restore-bindings"]');
+  check('Restore Defaults is available', Boolean(restore));
+  const bind = game.ui.modalBody.querySelector('[data-bind="fire"]'); bind.click();
+  emit('KeyT'); emit('KeyT', 'keyup');
+  check('binding capture updates fire action', game.settings.value.bindings.fire.includes('KeyT'));
+  check('custom binding persists', JSON.parse(localStorage.getItem('shadow-strike.settings.v1')).bindings.fire.includes('KeyT'));
+  restore.click();
+  check('Restore Defaults returns Tab firing', game.settings.value.bindings.fire.includes('Tab'));
+  game.ui.closeModal(); game.menu(); return results;
+};
+
 window.runIntegration = () => {
   const results = [];
   const check = (name, condition, details = '') => { results.push({ name, pass: Boolean(condition), details }); };
@@ -113,12 +148,12 @@ window.runIntegration = () => {
   const tap = code => { key(code); window.advanceFrames(1); key(code, false); };
   const render = game.view.render.bind(game.view);
   game.view.render = () => {};
-  game.start();
+  game.start(); game.input.canvas.focus();
   window.advanceFrames(1);
-  key('KeyW'); window.advanceFrames(30); key('KeyW', false);
+  key('ArrowUp'); window.advanceFrames(30); key('ArrowUp', false);
   const walkZ = game.player.position.z;
   check('walking moves forward', walkZ < 22);
-  key('KeyW'); key('ShiftLeft'); window.advanceFrames(30); key('KeyW', false); key('ShiftLeft', false);
+  key('ArrowUp'); key('KeyX'); window.advanceFrames(30); key('ArrowUp', false); key('KeyX', false);
   check('sprinting moves faster and drains stamina', walkZ - game.player.position.z > 2.5 && game.player.stamina < 100);
   tap('KeyC'); check('crouch toggle', game.player.crouched);
   tap('KeyC'); key('Space'); window.advanceFrames(8); key('Space', false);

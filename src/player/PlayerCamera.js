@@ -23,8 +23,8 @@ export class PlayerCamera {
     this.yaw -= input.mouseX * 0.0022 * settings.sensitivity;
     this.pitch -= input.mouseY * 0.0018 * settings.sensitivity * (settings.invertY ? -1 : 1);
     this.pitch = THREE.MathUtils.clamp(this.pitch, -0.8, 0.85);
-    if (input.consume('KeyV')) this.firstPerson = !this.firstPerson;
-    if (input.consume('KeyX')) this.shoulder *= -1;
+    if (input.consumeAction ? input.consumeAction('view') : input.consume?.('KeyV')) this.firstPerson = !this.firstPerson;
+    if (input.consumeAction ? input.consumeAction('shoulder') : input.consume?.('KeyQ')) this.shoulder *= -1;
     this.recoil *= Math.exp(-9 * dt);
     const pitch = this.pitch + (settings.reducedMotion ? this.recoil * 0.35 : this.recoil);
     this.forward.set(-Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(this.yaw) * Math.cos(pitch));

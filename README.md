@@ -30,11 +30,12 @@ Click **Deploy to Checkpoint** to begin. Neutralize all six guards, follow the r
 
 | Control | Action |
 | --- | --- |
-| W / A / S / D | Move relative to camera |
+| Arrow keys | Move relative to camera |
 | Mouse | Look |
-| Left mouse | Fire |
+| Tab / Left mouse | Fire; automatic weapons support hold |
 | Right mouse, held | Aim; movement slows |
-| Left Shift, held | Sprint, consuming stamina |
+| Shift, distinct press | Switch to next weapon |
+| X, held | Sprint, consuming stamina |
 | Left/right Ctrl, held | Crouch |
 | C | Toggle crouch |
 | Space | Jump; low cover can be jumped onto |
@@ -43,7 +44,7 @@ Click **Deploy to Checkpoint** to begin. Neutralize all six guards, follow the r
 | Mouse wheel | Switch weapons |
 | B | Cycle supported fire modes; rifle auto/semi/burst, pistol semi |
 | V | Toggle first-person aiming preference; takes effect while aiming |
-| X | Switch camera shoulder |
+| Q | Switch camera shoulder |
 | E | Extract at the north gate after eliminating the guards |
 | Esc | Pause/release mouse; close settings/manual first when open |
 | F3 | Toggle performance readout |

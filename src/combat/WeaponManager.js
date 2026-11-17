@@ -15,26 +15,26 @@ export class WeaponManager {
     const { input, player, ui, audio } = this.game;
     this.states.forEach(state => state.update(dt));
     let next = this.slot;
-    if (input.consume('Digit1')) next = 0;
-    if (input.consume('Digit2')) next = 1;
-    if (input.wheel) next = 1 - this.slot;
+    if (input.consumeAction('equip1')) next = 0;
+    if (input.consumeAction('equip2')) next = 1;
+    if (input.consumeAction('cycleWeapon') || input.wheel) next = (this.slot + 1) % this.states.length;
     if (next !== this.slot) {
       this.current.reloadTime = 0; this.current.burst = 0;
       this.slot = next; this.held = input.fire; player.model.setWeapon(next);
       audio.tone(240, 0.04, 0.03, 'triangle', 120);
     }
     const state = this.current;
-    if (input.consume('KeyR') && state.reload()) audio.reload();
-    if (input.consume('KeyB')) { state.cycleMode(); ui.showToast(`${state.definition.short} / ${state.mode}`, 1.4); }
+    if (input.consumeAction('reload') && state.reload()) audio.reload();
+    if (input.consumeAction('fireMode')) { state.cycleMode(); ui.showToast(`${state.definition.short} / ${state.mode}`, 1.4); }
     player.reloading = state.reloading;
-    const queuedPress = input.consume('Fire');
+    const queuedPress = input.consumeAction('fire');
     const pressed = queuedPress || input.fire && !this.held;
     if (state.mode === 'BURST' && pressed && !state.reloading && state.ammo > 0) state.burst = 3;
     const trigger = state.mode === 'AUTO' ? input.fire || queuedPress : state.mode === 'BURST' ? state.burst > 0 : pressed;
     this.emptyTimer = Math.max(0, this.emptyTimer - dt);
     if (trigger && !player.sprinting) {
       if (state.fire()) { this.shoot(); if (state.burst > 0) state.burst--; }
-      else if (state.ammo === 0 && !state.reloading && this.emptyTimer <= 0) { audio.empty(); this.emptyTimer = 0.5; ui.showToast(state.reserve ? 'Magazine empty · R to reload' : 'No ammunition · switch weapons', 2); state.burst = 0; }
+      else if (state.ammo === 0 && !state.reloading && this.emptyTimer <= 0) { audio.empty(); this.emptyTimer = 0.5; ui.showToast(state.reserve ? `Magazine empty · ${input.bindingLabel('reload')} to reload` : 'No ammunition · switch weapons', 2); state.burst = 0; }
     }
     this.held = input.fire;
   }
