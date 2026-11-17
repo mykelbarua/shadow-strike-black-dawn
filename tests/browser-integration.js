@@ -10,6 +10,31 @@ const game = new Game(document.querySelector('#game'), document.querySelector('#
 document.querySelector('#boot').remove();
 window.shadowStrike = { snapshot: () => ({ ...game.snapshot(), errors: [...errors] }) };
 
+window.runMissionIntegration = async () => {
+  const results = [];
+  const check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON();
+  game.showMissions(); window.advanceFrames(1);
+  check('two missions available without completion', game.selection.element.querySelectorAll('[data-start-mission]').length === 2);
+  const firstCompleted = game.saves.value.missions['silent-landing'].completed;
+  await game.startMission('broken-district', 'story'); window.advanceFrames(1);
+  check('Level 2 starts independently', game.mission.id === 'broken-district' && game.player.position.z > 60 && game.state === 'playing');
+  check('Level 2 start does not complete Level 1', game.saves.value.missions['silent-landing'].completed === firstCompleted);
+  game.finish(true);
+  check('Level 2 completion stays independent', game.saves.value.missions['broken-district'].completed && game.saves.value.missions['silent-landing'].completed === firstCompleted);
+  for (let i = 0; i < 4; i++) {
+    const previous = game.level.group;
+    await game.startMission(i % 2 ? 'broken-district' : 'silent-landing', 'normal'); window.advanceFrames(1);
+    check(`mission swap ${i} disposes old scene`, previous.parent === null && game.enemies.length === game.level.enemySpawns.length);
+  }
+  game.showMissions(); window.advanceFrames(1);
+  check('mission exit clears actors and audio', !game.player && !game.level && game.enemies.length === 0 && !game.input.active);
+  game.saves.importJSON(saved);
+  await game.startMission('silent-landing'); window.advanceFrames(1); game.menu();
+  check('mission loading has no errors', errors.length === 0);
+  return results;
+};
+
 window.runUiIntegration = () => {
   const results = [];
   const check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });

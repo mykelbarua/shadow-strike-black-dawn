@@ -28,7 +28,7 @@ export class Level {
     this.black = mat('#18252d');
     this.lamp = new THREE.MeshBasicMaterial({ color: '#ffcf82', toneMapped: false }); this.materials.push(this.lamp);
     this.cyan = new THREE.MeshBasicMaterial({ color: '#6bc5c9', toneMapped: false }); this.materials.push(this.cyan);
-    this.buildGround(); this.buildHarbor(); this.buildBackdrop(); this.buildWeather();
+    if (this.constructor === Level) { this.buildGround(); this.buildHarbor(); this.buildBackdrop(); this.buildWeather(); }
   }
   geometry(value) { this.geometries.push(value); return value; }
   box(x, y, z, w, h, d, material, solid = false) {
@@ -211,6 +211,7 @@ export class Level {
   }
   dispose() {
     this.group.removeFromParent();
+    this.group.traverse(object => { if (object.isInstancedMesh) object.dispose(); });
     this.geometries.forEach(value => value.dispose());
     this.materials.forEach(value => value.dispose());
     this.textures.forEach(value => value.dispose());

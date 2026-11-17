@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { Renderer } from '../rendering/Renderer.js';
 import { EffectsManager } from '../rendering/EffectsManager.js';
 import { Level } from '../world/Level.js';
+import { MissionManager } from '../world/MissionManager.js';
+import { SaveManager } from './SaveManager.js';
+import { MissionSelect } from '../ui/MissionSelect.js';
+import { DIFFICULTIES } from '../data/missions.js';
 import { traceWorld } from '../world/Collision.js';
 import { InputManager } from '../input/InputManager.js';
 import { TouchControls } from '../input/TouchControls.js';
@@ -31,13 +35,21 @@ export class Game {
     this.state = 'menu'; this.time = 0; this.elapsed = 0; this.lastFrame = 0;
     this.fps = 60; this.stepTimer = 0; this.lowFpsTime = 0; this.suggested = false;
     this.shotTarget = new THREE.Vector3(); this.shotDirection = new THREE.Vector3(); this.enemyMuzzle = new THREE.Vector3();
-    this.hud = {};
+    this.hud = {}; this.difficulty = 'normal';
+    this.saves = new SaveManager(); this.mission = new MissionManager(this, this.saves);
     this.ui = new UIManager(root, {
-      onStart: () => this.start(), onResume: () => this.resume(),
-      onRestart: () => this.start(), onMenu: () => this.menu(),
+      onStart: () => this.showMissions(), onResume: () => this.resume(),
+      onRestart: () => this.start(), onMenu: () => this.showMissions(),
       onPause: () => this.pause(), onSettings: patch => this.applySettings(patch),
       onTouch: () => this.input.setTouchMode(true),
     }, this.settings.value);
+    this.selection = new MissionSelect(root, {
+      onStart: (id, difficulty) => this.startMission(id, difficulty), onBack: () => this.menu(),
+      onExport: () => this.exportProgress(), onImport: text => { this.saves.importJSON(text); },
+    }, this.saves);
+    const loading = document.createElement('section'); loading.className = 'overlay screen'; loading.dataset.screen = 'loading'; loading.hidden = true;
+    loading.innerHTML = '<div class="overlay-card"><div class="eyebrow">ESTABLISHING UPLINK</div><h2>LOADING<br>MISSION</h2><p>Preparing local environment and equipment…</p></div>';
+    root.append(loading); this.ui.screens = [...root.querySelectorAll('[data-screen]')];
     this.touch = new TouchControls(root, this.input, this.settings.value);
     this.input.onTouchMode = enabled => this.touch.setEnabled(enabled);
     this.input.onUnlock = () => this.pause();
@@ -57,12 +69,41 @@ export class Game {
     this.input.setBindings(settings.bindings);
     if (!this.settings.storageAvailable) this.ui.showToast('Browser storage is unavailable. Settings apply for this session.');
   }
+  unloadMission() {
+    this.input.active = false; this.input.unlock(); this.effects.reset(); this.audio.setPaused(true);
+    this.enemies?.forEach(enemy => enemy.dispose()); this.enemies = [];
+    this.player?.dispose(); this.player = null;
+    this.level?.dispose(); this.level = null;
+  }
+  installMission() {
+    this.player = new Player(this.view.scene, this.level);
+    this.camera = new PlayerCamera(this.view.camera, this.level);
+    this.navigation = new NavigationSystem(this.level);
+    this.enemies = this.level.enemySpawns.map((spawn, index) => new Enemy(this.view.scene, this.level, this.navigation, spawn, index));
+    this.weapons = new WeaponManager(this);
+  }
+  async startMission(id, difficulty = 'normal') {
+    if (await this.mission.load(id, difficulty)) this.start();
+  }
+  showMissions() {
+    this.mission.cancel(); this.state = 'missions'; this.input.active = false; this.input.unlock(); this.audio.setPaused(true);
+    this.unloadMission();
+    this.selection.render(); this.ui.setScreen('missions');
+  }
+  exportProgress() {
+    const url = URL.createObjectURL(new Blob([this.saves.exportJSON()], { type: 'application/json' }));
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'shadow-strike-progress.json'; anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   start() {
+    if (!this.level) { this.startMission(this.mission.id, this.difficulty); return; }
     this.player.reset(); this.camera.reset(); this.weapons.reset(); this.effects.reset();
     this.enemies.forEach(enemy => enemy.reset()); this.level.exitMarker.visible = false;
     this.elapsed = 0; this.stepTimer = 0;
+    const tuning = DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal;
+    for (const weapon of this.weapons.states) weapon.reserve = Math.round(weapon.definition.reserve * tuning.reserveScale);
     this.resume();
-    this.ui.showToast('Neutralize the guard detail, then extract at the north gate. Use cover.', 5);
+    this.ui.showToast(this.mission.definition.briefing, 8);
   }
   resume() {
     this.state = 'playing'; this.ui.setScreen('playing');
@@ -78,11 +119,12 @@ export class Game {
   menu() {
     this.state = 'menu'; this.input.active = false;
     this.input.reset(); this.input.unlock(); this.audio.setPaused(true);
-    this.player.model.group.visible = true; this.ui.setScreen('menu');
+    if (this.player) this.player.model.group.visible = true; this.ui.setScreen('menu');
   }
   finish(cleared) {
     this.state = cleared ? 'cleared' : 'dead'; this.input.active = false;
     this.input.reset(); this.input.unlock(); this.audio.setPaused(true);
+    if (cleared) this.saves.complete(this.mission.id, this.elapsed, []);
     this.ui.setScreen(this.state, { kills: this.weapons.kills, total: this.enemies.length, elapsed: this.elapsed, accuracy: this.weapons.accuracy });
   }
   onAlert(enemy) {
@@ -96,7 +138,8 @@ export class Game {
   enemyFire(enemy, distance) {
     enemy.model.group.updateMatrixWorld(true); enemy.model.muzzle.getWorldPosition(this.enemyMuzzle);
     this.shotTarget.copy(this.player.position); this.shotTarget.y += this.player.crouched ? 0.75 : 1.05;
-    const spread = 0.18 + distance * (this.player.sprinting ? 0.065 : 0.034);
+    const tuning = DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal;
+    const spread = (0.18 + distance * (this.player.sprinting ? 0.065 : 0.034)) * tuning.enemySpread;
     this.shotTarget.x += (Math.random() - 0.5) * spread * 2;
     this.shotTarget.y += (Math.random() - 0.5) * spread * 1.5;
     this.shotTarget.z += (Math.random() - 0.5) * spread;
@@ -108,7 +151,7 @@ export class Game {
       const p = this.player.position;
       const dx = this.shotTarget.x - p.x, dz = this.shotTarget.z - p.z;
       if (Math.hypot(dx, dz) < 0.38 && this.shotTarget.y > p.y && this.shotTarget.y < p.y + (this.player.crouched ? 1.25 : 1.85)) {
-        this.player.takeDamage(13 + Math.random() * 4); this.ui.damage(); this.audio.hurt();
+        this.player.takeDamage((13 + Math.random() * 4) * tuning.incomingDamage); this.ui.damage(); this.audio.hurt();
       }
     }
     this.effects.tracer(this.enemyMuzzle, this.shotTarget, true); this.effects.flash(this.enemyMuzzle);
@@ -144,17 +187,18 @@ export class Game {
         this.suggested = true; this.ui.showToast('Performance is low. Try the Low graphics preset in Settings.', 8);
       }
     } else if (this.state === 'menu') this.camera.menu(this.time, this.settings.value.reducedMotion);
-    if (this.state === 'playing' || this.state === 'menu') this.level.update(dt, this.time, this.settings.value.quality);
+    if (this.level && (this.state === 'playing' || this.state === 'menu')) this.level.update(dt, this.time, this.settings.value.quality);
     const weapon = this.weapons.current;
     Object.assign(this.hud, {
-      health: this.player.health, armor: this.player.armor, stamina: this.player.stamina,
+      health: this.player?.health ?? 100, armor: this.player?.armor ?? 75, stamina: this.player?.stamina ?? 100,
       weaponName: weapon.definition.name, weaponShort: weapon.definition.short, weaponSlot: this.weapons.slot,
       ammo: weapon.ammo, reserve: weapon.reserve, fireMode: weapon.mode, reloadProgress: weapon.progress,
-      aiming: this.player.aiming, crouched: this.player.crouched, sprinting: this.player.sprinting,
+      aiming: this.player?.aiming ?? false, crouched: this.player?.crouched ?? false, sprinting: this.player?.sprinting ?? false,
       kills: this.weapons.kills, total: this.enemies.length,
       alert: this.enemies.reduce((max, enemy) => enemy.health > 0 ? Math.max(max, enemy.detection) : max, 0),
       compass: ((this.camera.yaw * -180 / Math.PI) % 360 + 360) % 360,
       elapsed: this.elapsed, shots: this.weapons.shots, accuracy: this.weapons.accuracy,
+      missionTitle: this.mission.definition.title, objective: this.mission.id === 'silent-landing' ? null : (this.weapons.kills === this.enemies.length ? 'Reach district extraction' : this.mission.definition.objective),
       interaction: this.weapons.kills === this.enemies.length && this.nearExit ? (this.input.touchMode ? 'TAP EXTRACT TO SECURE GATE' : `[ ${this.input.bindingLabel('interact')} ] SECURE GATE & EXTRACT`) : '',
       fps: this.fps, drawCalls: this.view.renderer.info.render.calls,
       triangles: this.view.renderer.info.render.triangles, particles: this.effects.active, pointerLocked: this.input.locked,
@@ -162,13 +206,13 @@ export class Game {
     this.ui.update(this.hud); this.touch.update(this.hud); this.input.endFrame(); this.view.render();
     this.frame = requestAnimationFrame(this.tick);
   }
-  get nearExit() { return Math.hypot(this.player.position.x - this.level.exit.x, this.player.position.z - this.level.exit.z) < 3.4; }
+  get nearExit() { return Boolean(this.player && this.level && Math.hypot(this.player.position.x - this.level.exit.x, this.player.position.z - this.level.exit.z) < 3.4); }
   snapshot() {
     return {
-      phase: 2, state: this.state, elapsed: this.elapsed,
-      player: { x: this.player.position.x, y: this.player.position.y, z: this.player.position.z,
-        health: this.player.health, armor: this.player.armor, stamina: this.player.stamina,
-        crouched: this.player.crouched, sprinting: this.player.sprinting, aiming: this.player.aiming },
+      phase: 2, state: this.state, elapsed: this.elapsed, missionId: this.mission.id, difficulty: this.difficulty,
+      player: this.player ? { x: this.player.position.x, y: this.player.position.y, z: this.player.position.z,
+        health: this.player?.health ?? 100, armor: this.player?.armor ?? 75, stamina: this.player?.stamina ?? 100,
+        crouched: this.player.crouched, sprinting: this.player.sprinting, aiming: this.player.aiming } : null,
       camera: { yaw: this.camera.yaw, pitch: this.camera.pitch, firstPerson: this.camera.firstPerson },
       weapon: { slot: this.weapons.slot, id: this.weapons.current.definition.id, ammo: this.weapons.current.ammo,
         reserve: this.weapons.current.reserve, mode: this.weapons.current.mode, reloading: this.weapons.current.reloading,
@@ -185,6 +229,6 @@ export class Game {
   dispose() {
     cancelAnimationFrame(this.frame);
     this.touch.dispose(); this.input.dispose(); this.ui.dispose(); this.enemies.forEach(enemy => enemy.dispose());
-    this.effects.dispose(); this.audio.dispose(); this.player.dispose(); this.level.dispose(); this.view.dispose();
+    this.effects.dispose(); this.audio.dispose(); this.player?.dispose(); this.level?.dispose(); this.view.dispose();
   }
 }

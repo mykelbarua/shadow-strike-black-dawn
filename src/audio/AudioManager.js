@@ -42,7 +42,10 @@ export class AudioManager {
     this.music.gain.value = settings.music;
   }
   setPaused(paused) {
-    if (this.rainGain) this.rainGain.gain.setTargetAtTime(paused ? 0.025 : 0.13, this.context.currentTime, 0.1);
+    if (this.context) {
+      if (paused) this.context.suspend().catch(() => {});
+      else this.context.resume().catch(() => {});
+    }
   }
   tone(frequency, duration, gain = 0.1, type = 'sine', endFrequency = frequency, pan = 0) {
     if (!this.context || this.context.state !== 'running' || this.nodes.size > 35) return;
