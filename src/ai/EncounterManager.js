@@ -34,7 +34,9 @@ export class EncounterManager {
       while (this.active.length > MAX_ACTIVE_ENEMIES) this.deactivate(this.active[this.active.length - 1]);
     }
     for (const unit of this.active) {
-      if (unit.enemy.health <= 0) { this.retire(unit); continue; }
+      // Keep simulating until the death fall has settled so the topple is
+      // never frozen mid-animation by the budget.
+      if (unit.enemy.health <= 0 && unit.enemy.deadTime >= 0.6) { this.retire(unit); continue; }
       unit.enemy.update(dt, this.game.time, player, this.game);
     }
     this.updateGrenades(dt);
@@ -143,6 +145,13 @@ export class EncounterManager {
       unit.enemy.grenadeTimer = 0;
       unit.enemy.model.rig.position.y = 0;
       unit.enemy.model.rig.rotation.set(0, 0, 0);
+      if (unit.enemy.health <= 0) {
+        // Restored corpses show the same settled fall as live eliminations.
+        unit.enemy.deadTime = 1;
+        unit.enemy.model.rig.rotation.x = 1.45;
+        unit.enemy.model.rig.position.y = -0.04;
+        for (const [index, limb] of [...unit.enemy.model.legs, ...unit.enemy.model.arms].entries()) limb.rotation.z = (index % 2 ? -1 : 1) * (index < 2 ? 0.35 : 0.5);
+      }
       unit.enemy.updateBox();
       unit.active = unit.active && unit.enemy.health > 0;
       unit.enemy.model.group.visible = unit.active || unit.enemy.health <= 0;

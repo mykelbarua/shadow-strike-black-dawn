@@ -21,6 +21,29 @@ function fixture(roster) {
 }
 const rifle = (id, x, z, extra = {}) => ({ id, archetype: 'rifle', stage: 0, x, z, route: [{ x, z }], ...extra });
 
+test('eliminated enemies topple backward and settle, never freeze mid-fall', () => {
+  const roster = [rifle('f1', 0, -2), rifle('f2', 0, -6)];
+  const { game, encounters } = fixture(roster);
+  game.player.position.set(0, 0, -2);
+  encounters.update(1 / 60);
+  assert.ok(encounters.active.length >= 1, 'fixture activates its units');
+  const [first, second] = encounters.units.map(unit => unit.enemy);
+  first.damage(1000, { x: 0, z: 5 }, 'head');
+  second.damage(1000, { x: 0, z: 5 }, 'head');
+  // Both fall simultaneously; the budget may not freeze the topple early.
+  for (let i = 0; i < 40; i++) encounters.update(1 / 60);
+  assert.ok(first.model.rig.rotation.x > 1.4, `settled fall rotation ${first.model.rig.rotation.x.toFixed(2)}`);
+  assert.ok(second.model.rig.rotation.x > 1.4, 'second corpse also settles');
+  assert.ok(first.model.rig.position.y > -0.2, 'body rests on the ground, not sunk');
+  assert.ok(first.model.legs[0].rotation.z > 0.2, 'limbs splay');
+  assert.equal(first.model.group.visible, true, 'corpse stays visible');
+  assert.equal(encounters.grenades.length, 0);
+  // A restart clears the fallen pose.
+  encounters.resetAll();
+  assert.equal(first.model.rig.rotation.x, 0);
+  assert.equal(first.model.legs[0].rotation.z, 0);
+});
+
 test('archetypes carry readable strengths and weaknesses', () => {
   assert.equal(ARCHETYPES.heavy.armor > 0 && ARCHETYPES.heavy.weakPoint > 1, true);
   assert.equal(ARCHETYPES.shield.frontalBlock > 0, true);

@@ -24,6 +24,8 @@ export class Enemy {
     this.grenadeTimer = 0; this.grenadeTelegraph = 0; this.glinted = false;
     this.lastKnown = { x: this.position.x, y: this.position.y, z: this.position.z };
     this.model.rig.position.y = 0;
+    this.model.rig.rotation.set(0, 0, 0);
+    for (const limb of [...this.model.legs, ...this.model.arms]) limb.rotation.z = 0;
     this.eye.copy(this.position); this.eye.y += 1.55; this.updateBox();
   }
   updateBox() {
@@ -42,8 +44,19 @@ export class Enemy {
   }
   update(dt, time, player, game) {
     if (this.health <= 0) {
-      this.deadTime += dt; this.model.rig.rotation.z = Math.min(1.5, this.deadTime * 4);
-      this.model.rig.position.y = -Math.min(0.55, this.deadTime); return;
+      // Death: the body topples backward away from its facing, limbs go
+      // slack, and the pose settles on the ground as a clear "down" signal.
+      this.deadTime += dt;
+      const eased = Math.min(1, this.deadTime / 0.45);
+      const fall = eased * eased;
+      this.model.rig.rotation.x = 1.45 * fall;
+      this.model.rig.rotation.z = 0;
+      this.model.rig.position.y = -0.04 * fall;
+      this.model.legs[0].rotation.z = 0.35 * fall;
+      this.model.legs[1].rotation.z = -0.25 * fall;
+      this.model.arms[0].rotation.z = -0.55 * fall;
+      this.model.arms[1].rotation.z = 0.45 * fall;
+      return;
     }
     this.grenadeTimer = Math.max(0, this.grenadeTimer - dt);
     this.eye.copy(this.position); this.eye.y += 1.6;

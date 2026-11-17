@@ -334,6 +334,8 @@ window.runStoryFlowIntegration = async () => {
   game.player.position.set(0, 0, -59); window.advanceFrames(2);
   game.input.pressAction('interact'); window.advanceFrames(1);
   check('helios manifest completes the command stage', flow.stage === 6 && flow.evidence.includes('helios-manifest'));
+  // Clear the remaining garrison so the quiet window has no stray sniper hits.
+  for (const unit of game.encounters.units.filter(unit => unit.enemy.health > 0)) unit.enemy.damage(1000, game.player.position, 'head');
   window.advanceFrames(220);
   const checkpoint = game.saves.value.missions['broken-district'].checkpoint;
   check('quiet checkpoint saved after stage progress', Boolean(checkpoint) && checkpoint.stage === 6);
@@ -600,6 +602,8 @@ window.runIntegration = () => {
   }
   game.input.fire = false;
   check('aimed hitscan damages and kills a visible guard', enemy.health === 0 && game.weapons.kills === 1, `health=${enemy.health}, hits=${game.weapons.hits}`);
+  window.advanceFrames(45);
+  check('eliminated guards visibly fall and settle', enemy.model.rig.rotation.x > 1.4 && enemy.model.rig.position.y > -0.2 && enemy.model.group.visible, `rot=${enemy.model.rig.rotation.x.toFixed(2)} y=${enemy.model.rig.position.y.toFixed(2)}`);
   game.start();
   const patrolStart = game.enemies[1].position.clone(); window.advanceFrames(90);
   check('guards patrol', patrolStart.distanceTo(game.enemies[1].position) > 0.5);
