@@ -199,4 +199,33 @@ Commit: `6e774b4` — `fix(ui): mark the test harness clearly and auto-pause sta
 
 **Verification:** all 160 desktop-size checks still pass with the banner and watchdog (the watchdog is inert in the deterministic harness via a flag); manual pump and long-play probes remain clean; production build clean.
 
+
+**Committed locally. Nothing was pushed.**
+
+---
+
+## Post-delivery fix — objective marker blocked the forward view — 2026-11-18
+
+Commit: `e2d5ef4` — `fix(ui): move the objective marker out of the forward view`
+
+**Report:** the "Pass the evacuation checkpoint" objective marker floated mid-screen, blocking the view ahead of the player.
+
+**Fix:** the marker no longer projects into the middle of the view. It now sits in a fixed strip at the top of the screen (under the compass), shows a **direction arrow** (↑ ↖ ← ↙ ↓ ↘ → ↗ computed from the camera-to-objective bearing, with a behind-state edge clamp), and keeps the distance and route-hint text. Navigation value unchanged; the center view stays clear.
+
+---
+
+## Post-delivery feature — eliminated enemies visibly fall — 2026-11-18
+
+Commit: `a61afb5` — `feat(ai): topple eliminated enemies and fix(ui): reposition the objective marker`
+
+**Report:** eliminated enemies gave no clear "down" feedback.
+
+**Fix (shared `Enemy` class — applies to Level 1, Level 2, and all future rosters):**
+- Death now plays a 0.45 s accelerating **backward topple** away from the enemy's facing, settling nearly flat (rotation.x 1.45) with limbs going slack and splayed, resting just at ground level instead of sinking.
+- The encounter manager keeps a fallen unit in simulation until the fall settles (0.6 s) so the topple is never frozen mid-animation by the active-enemy budget; the corpse then remains visible as a clear down-state.
+- Checkpoint-restore corpses show the same settled fall pose.
+- Restart/reset clears the pose (verified).
+
+**Verification:** live probe — a stationary guard shot 12 times fell and settled (rotation 1.45, legs 0.35, y −0.04, corpse visible); screenshot confirms the fallen body readable in the road; new Node fall-pose test plus a browser check in the desktop suite; full chained regression re-run clean.
+
 **Committed locally. Nothing was pushed.**
