@@ -47,10 +47,17 @@ export class MissionMap {
     if (!this.marker.hidden) {
       const point = this.routeVisible && this.route.length ? this.route[Math.min(4, this.route.length - 1)] : this.target;
       this.projected.set(point.x, (point.y || 0) + 1.7, point.z).project(g.view.camera);
-      const x = Math.max(8, Math.min(92, (this.projected.x * 0.5 + 0.5) * 100));
-      const y = Math.max(18, Math.min(70, (-this.projected.y * 0.5 + 0.5) * 100));
-      this.marker.style.left = `${this.projected.z > 1 ? 50 : x}%`; this.marker.style.top = `${this.projected.z > 1 ? 22 : y}%`;
-      this.marker.textContent = `◆ ${this.target.label || 'Objective'} · ${Math.round(Math.hypot(this.target.x - g.player.position.x, this.target.z - g.player.position.z))}m${this.routeVisible ? ' · follow route' : ' · M map'}`;
+      // The marker lives in a fixed strip under the compass so it can never
+      // occlude the view ahead; only its horizontal slot and direction
+      // arrow follow the objective.
+      const behind = this.projected.z > 1;
+      const aheadX = (this.projected.x * 0.5 + 0.5) * 100;
+      const x = behind ? (aheadX < 50 ? 12 : 88) : Math.max(15, Math.min(85, aheadX));
+      this.marker.style.left = `${x}%`; this.marker.style.top = '64px';
+      const bearing = Math.atan2(this.target.x - g.player.position.x, this.target.z - g.player.position.z) - g.camera.yaw + Math.PI;
+      const octant = ((Math.round(bearing / (Math.PI / 4)) % 8) + 8) % 8;
+      const arrow = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][octant];
+      this.marker.textContent = `${arrow} ${this.target.label || 'Objective'} · ${Math.round(Math.hypot(this.target.x - g.player.position.x, this.target.z - g.player.position.z))}m${this.routeVisible ? ' · follow route' : ' · M map'}`;
     }
     if (this.clock > 0.15 && g.level && g.player) { this.clock = 0; if (!this.mini.hidden) this.renderCanvas(this.mini); if (!this.panel.hidden) this.draw(); }
   }
