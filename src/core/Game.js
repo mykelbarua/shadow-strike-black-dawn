@@ -18,6 +18,7 @@ import { UIManager } from '../ui/UIManager.js';
 import { AudioManager } from '../audio/AudioManager.js';
 import { WeaponManager } from '../combat/WeaponManager.js';
 import { NavigationSystem } from '../ai/NavigationSystem.js';
+import { EncounterManager } from '../ai/EncounterManager.js';
 import { Enemy } from '../ai/Enemy.js';
 
 export class Game {
@@ -32,7 +33,8 @@ export class Game {
     this.audio = new AudioManager(this.settings.value);
     this.effects = new EffectsManager(this.view.scene);
     this.navigation = new NavigationSystem(this.level);
-    this.enemies = this.level.enemySpawns.map((spawn, index) => new Enemy(this.view.scene, this.level, this.navigation, spawn, index));
+    this.encounters = new EncounterManager(this, this.level.enemySpawns);
+    this.enemies = [];
     this.weapons = new WeaponManager(this);
     this.state = 'menu'; this.time = 0; this.elapsed = 0; this.lastFrame = 0;
     this.fps = 60; this.stepTimer = 0; this.lowFpsTime = 0; this.suggested = false;
@@ -80,7 +82,7 @@ export class Game {
   unloadMission() {
     this.map?.clear(); this.mission?.dispose();
     this.input.active = false; this.input.unlock(); this.effects.reset(); this.audio.setPaused(true);
-    this.enemies?.forEach(enemy => enemy.dispose()); this.enemies = [];
+    this.encounters?.dispose(); this.encounters = null; this.enemies = [];
     this.player?.dispose(); this.player = null;
     this.level?.dispose(); this.level = null;
   }
@@ -88,7 +90,8 @@ export class Game {
     this.player = new Player(this.view.scene, this.level);
     this.camera = new PlayerCamera(this.view.camera, this.level);
     this.navigation = new NavigationSystem(this.level);
-    this.enemies = this.level.enemySpawns.map((spawn, index) => new Enemy(this.view.scene, this.level, this.navigation, spawn, index));
+    this.encounters = new EncounterManager(this, this.level.enemySpawns);
+    this.enemies = [];
     this.weapons = new WeaponManager(this);
     this.flow = new MissionFlow(this); this.mission.setFlow(this.flow);
   }
@@ -115,7 +118,7 @@ export class Game {
   start() {
     if (!this.level) { this.startMission(this.mission.id, this.difficulty); return; }
     this.player.reset(); this.camera.reset(); this.weapons.reset(); this.effects.reset();
-    this.enemies.forEach(enemy => enemy.reset()); this.level.exitMarker.visible = false;
+    this.encounters.resetAll(); this.level.exitMarker.visible = false;
     this.flow?.restart();
     this.elapsed = 0; this.stepTimer = 0;
     const tuning = DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal;
@@ -143,7 +146,21 @@ export class Game {
     this.state = cleared ? 'cleared' : 'dead'; this.input.active = false;
     this.input.reset(); this.input.unlock(); this.audio.setPaused(true);
     if (cleared) this.saves.complete(this.mission.id, this.elapsed, this.flow.evidence);
-    this.ui.setScreen(this.state, { kills: this.weapons.kills, total: this.enemies.length, elapsed: this.elapsed, accuracy: this.weapons.accuracy });
+    this.ui.setScreen(this.state, { kills: this.encounters.killCount, total: this.encounters.rosterSize, elapsed: this.elapsed, accuracy: this.weapons.accuracy });
+  }
+  // Limited, cover-aware grenade blasts: radius damage against the player
+  // only, scaled by distance and the mission difficulty.
+  grenadeBlast(point) {
+    const p = this.player.position;
+    const distance = Math.hypot(point.x - p.x, point.y - (p.y + 0.9), point.z - p.z);
+    this.effects.explosion({ x: point.x, y: Math.max(0.3, point.y), z: point.z });
+    this.audio.noise(0.5, 2.2, 250); this.audio.tone(60, 0.4, 0.3, 'sine', 25);
+    if (distance < 3.4) {
+      const falloff = Math.max(0.3, 1 - distance / 4.2);
+      this.player.takeDamage((10 + 24 * falloff) * (DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal).incomingDamage);
+      this.ui.damage(); this.audio.hurt();
+    }
+    if (distance < 9) this.camera.kick(0.04 * (1 - distance / 9));
   }
   completeSequence() {
     const line = this.mission.id === 'broken-district'
@@ -168,16 +185,14 @@ export class Game {
   onAlert(enemy) {
     this.audio.alert();
     this.ui.showToast('Dominion patrol: Contact! Hold the checkpoint.', 2.5);
-    // Only nearby guards receive the call, at its observed location.
-    for (const ally of this.enemies) {
-      if (ally !== enemy && ally.position.distanceTo(enemy.position) < 12) ally.hear(enemy.lastKnown, 18);
-    }
+    // Squad communication runs through the roster with distance limits.
+    this.encounters.handleAlert(enemy, enemy.lastKnown);
   }
   enemyFire(enemy, distance) {
     enemy.model.group.updateMatrixWorld(true); enemy.model.muzzle.getWorldPosition(this.enemyMuzzle);
     this.shotTarget.copy(this.player.position); this.shotTarget.y += this.player.crouched ? 0.75 : 1.05;
     const tuning = DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal;
-    const spread = (0.18 + distance * (this.player.sprinting ? 0.065 : 0.034)) * tuning.enemySpread;
+    const spread = (0.18 + distance * (this.player.sprinting ? 0.065 : 0.034)) * tuning.enemySpread * (enemy.archetype.spread || 1);
     this.shotTarget.x += (Math.random() - 0.5) * spread * 2;
     this.shotTarget.y += (Math.random() - 0.5) * spread * 1.5;
     this.shotTarget.z += (Math.random() - 0.5) * spread;
@@ -189,7 +204,7 @@ export class Game {
       const p = this.player.position;
       const dx = this.shotTarget.x - p.x, dz = this.shotTarget.z - p.z;
       if (Math.hypot(dx, dz) < 0.38 && this.shotTarget.y > p.y && this.shotTarget.y < p.y + (this.player.crouched ? 1.25 : 1.85)) {
-        this.player.takeDamage((13 + Math.random() * 4) * tuning.incomingDamage); this.ui.damage(); this.audio.hurt();
+        this.player.takeDamage((enemy.archetype.damage + Math.random() * 4) * tuning.incomingDamage); this.ui.damage(); this.audio.hurt();
       }
     }
     this.effects.tracer(this.enemyMuzzle, this.shotTarget, true); this.effects.flash(this.enemyMuzzle);
@@ -211,14 +226,14 @@ export class Game {
       this.player.update(dt, this.input, this.camera, this.time);
       this.camera.update(dt, this.input, this.player, this.settings.value);
       this.weapons.update(dt);
-      for (const enemy of this.enemies) enemy.update(dt, this.time, this.player, this);
+      this.encounters.update(dt);
       this.effects.update(dt);
       this.stepTimer -= dt;
       if (this.player.speed > 0.8 && this.player.grounded && this.stepTimer <= 0) {
         this.audio.step(this.player.sprinting); this.stepTimer = this.player.sprinting ? 0.29 : this.player.crouched ? 0.6 : 0.43;
         if (this.player.sprinting) for (const enemy of this.enemies) enemy.hear(this.player.position, 7);
       }
-      const cleared = this.flow?.stages.length ? this.flow.stage >= 6 : this.weapons.kills === this.enemies.length;
+      const cleared = this.flow?.stages.length ? this.flow.stage >= 6 : this.encounters.killCount === this.encounters.rosterSize;
       this.level.exitMarker.visible = cleared;
       this.mission.update(dt);
       if (this.player.health <= 0) this.finish(false);
@@ -235,7 +250,7 @@ export class Game {
       weaponSlots: this.weapons.equipped.map(index => ({ id: this.weapons.states[index].definition.id, short: this.weapons.states[index].definition.short })),
       ammo: weapon.ammo, reserve: weapon.reserve, fireMode: weapon.mode, reloadProgress: weapon.progress,
       aiming: this.player?.aiming ?? false, crouched: this.player?.crouched ?? false, sprinting: this.player?.sprinting ?? false,
-      kills: this.weapons.kills, total: this.enemies.length,
+      kills: this.encounters?.killCount ?? 0, total: this.encounters?.rosterSize ?? 0,
       alert: this.enemies.reduce((max, enemy) => enemy.health > 0 ? Math.max(max, enemy.detection) : max, 0),
       compass: ((this.camera.yaw * -180 / Math.PI) % 360 + 360) % 360,
       elapsed: this.elapsed, shots: this.weapons.shots, accuracy: this.weapons.accuracy,
@@ -258,7 +273,7 @@ export class Game {
       weapon: { slot: this.weapons.slot, id: this.weapons.current.definition.id, ammo: this.weapons.current.ammo,
         reserve: this.weapons.current.reserve, mode: this.weapons.current.mode, reloading: this.weapons.current.reloading,
         shots: this.weapons.shots, hits: this.weapons.hits, kills: this.weapons.kills },
-      enemies: this.enemies.map(enemy => ({ x: enemy.position.x, z: enemy.position.z, health: enemy.health, state: enemy.state, detection: enemy.detection })),
+      enemies: this.encounters?.snapshot() ?? [],
       settings: { ...this.settings.value },
       renderer: { calls: this.view.renderer.info.render.calls, triangles: this.view.renderer.info.render.triangles,
         geometries: this.view.renderer.info.memory.geometries, textures: this.view.renderer.info.memory.textures, particles: this.effects.active },
@@ -269,7 +284,7 @@ export class Game {
   }
   dispose() {
     cancelAnimationFrame(this.frame);
-    this.mission.dispose(); this.map.dispose(); this.touch.dispose(); this.input.dispose(); this.ui.dispose(); this.enemies.forEach(enemy => enemy.dispose());
+    this.mission.dispose(); this.map.dispose(); this.touch.dispose(); this.input.dispose(); this.ui.dispose();
     this.effects.dispose(); this.audio.dispose(); this.player?.dispose(); this.level?.dispose(); this.view.dispose();
   }
 }

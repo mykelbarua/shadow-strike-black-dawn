@@ -7,12 +7,12 @@ export class Level {
     this.spawn = { x: 0, z: 23 }; this.exit = { x: 0, z: -29 };
     this.bounds = { minX: -23, maxX: 23, minZ: -32, maxZ: 30 };
     this.enemySpawns = [
-      { x: 2, z: 7, route: [{ x: 2, z: 7 }, { x: -3, z: 3 }] },
-      { x: -12, z: -3, route: [{ x: -12, z: -3 }, { x: -12, z: 5 }] },
-      { x: 13, z: -7, route: [{ x: 13, z: -7 }, { x: 13, z: -1 }] },
-      { x: -8, z: -17, route: [{ x: -8, z: -17 }, { x: -3, z: -17 }] },
-      { x: 9, z: -23, route: [{ x: 9, z: -23 }, { x: 14, z: -23 }] },
-      { x: 1, z: -27, route: [{ x: 1, z: -27 }, { x: -3, z: -25 }] },
+      { id: 'guard-0', archetype: 'rifle', stage: 0, trigger: 999, x: 2, z: 7, route: [{ x: 2, z: 7 }, { x: -3, z: 3 }] },
+      { id: 'guard-1', archetype: 'rifle', stage: 0, trigger: 999, x: -12, z: -3, route: [{ x: -12, z: -3 }, { x: -12, z: 5 }] },
+      { id: 'guard-2', archetype: 'rifle', stage: 0, trigger: 999, x: 13, z: -7, route: [{ x: 13, z: -7 }, { x: 13, z: -1 }] },
+      { id: 'guard-3', archetype: 'rifle', stage: 0, trigger: 999, x: -8, z: -17, route: [{ x: -8, z: -17 }, { x: -3, z: -17 }] },
+      { id: 'guard-4', archetype: 'rifle', stage: 0, trigger: 999, x: 9, z: -23, route: [{ x: 9, z: -23 }, { x: 14, z: -23 }] },
+      { id: 'guard-5', archetype: 'rifle', stage: 0, trigger: 999, x: 1, z: -27, route: [{ x: 1, z: -27 }, { x: -3, z: -25 }] },
     ];
     this.materials = []; this.geometries = []; this.textures = [];
     this.boxGeometry = this.geometry(new THREE.BoxGeometry(1, 1, 1));

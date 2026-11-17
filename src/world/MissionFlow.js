@@ -53,7 +53,7 @@ export class MissionFlow {
   }
   get target() {
     const g = this.game;
-    if (!this.stages.length) return g.weapons.kills >= g.enemies.length ? { ...g.level.exit, label: 'Extract at Gate 03' } : { x: 0, y: 0, z: -5, label: 'Secure coastal sector' };
+    if (!this.stages.length) return g.encounters.killCount >= g.encounters.rosterSize ? { ...g.level.exit, label: 'Extract at Gate 03' } : { x: 0, y: 0, z: -5, label: 'Secure coastal sector' };
     return { ...this.stages[Math.min(this.stage, 6)], label: this.stages[Math.min(this.stage, 6)].objective };
   }
   get objective() { return this.target.label; }
@@ -80,16 +80,16 @@ export class MissionFlow {
     if (this.stages.length) {
       const near = target => Math.hypot(p.position.x - target.x, p.position.z - target.z) < 7 && Math.abs(p.position.y - target.y) < 1.5;
       if (this.stage === 0 && p.position.z < 47) this.advance();
-      if ((this.stage === 2 || this.stage === 3) && p.position.z < (this.stage === 2 ? 20 : -12) && g.enemies.every(enemy => enemy.health <= 0)) this.advance();
+      if ((this.stage === 2 || this.stage === 3) && p.position.z < (this.stage === 2 ? 20 : -12) && g.encounters.stageClear(this.stage)) this.advance();
       if (this.stage === 4 && near(this.stages[4]) && p.position.y < -2) this.advance();
       if (this.stage === 6 && g.nearExit) this.prompt = `${g.input.touchMode ? 'TAP EXTRACT' : `[ ${g.input.bindingLabel('interact')} ]`} Extract with evidence`;
-    } else if (g.weapons.kills >= g.enemies.length && g.nearExit) this.prompt = `${g.input.touchMode ? 'TAP EXTRACT' : `[ ${g.input.bindingLabel('interact')} ]`} Secure Gate 03`;
+    } else if (g.encounters.killCount >= g.encounters.rosterSize && g.nearExit) this.prompt = `${g.input.touchMode ? 'TAP EXTRACT' : `[ ${g.input.bindingLabel('interact')} ]`} Secure Gate 03`;
     if (g.input.consumeAction('interact')) this.interact();
     if (this.pendingCheckpoint && this.safeToSave()) { this.saveCheckpoint(); this.pendingCheckpoint = false; }
   }
   interact() {
     const g = this.game;
-    if ((this.stage === 6 || !this.stages.length && g.weapons.kills >= g.enemies.length) && g.nearExit) { g.completeSequence(); return; }
+    if ((this.stage === 6 || !this.stages.length && g.encounters.killCount >= g.encounters.rosterSize) && g.nearExit) { g.completeSequence(); return; }
     const item = this.currentItem; if (!item) return;
     if (item.type === 'contact') {
       if (this.stage !== 1) { g.ui.showToast('Contact ledger: search this when the residential objective is active.'); return; }
@@ -98,7 +98,11 @@ export class MissionFlow {
       if (item.type === 'intel' && this.stage < 5) { g.ui.showToast('Reach the command-post objective before taking the encrypted manifest.'); return; }
       this.evidence.push(item.id); g.saves.setMission(g.mission.id, { evidence: [...new Set([...g.saves.value.missions[g.mission.id].evidence, ...this.evidence])] });
       g.ui.radio(item.text, 11); if (item.type === 'intel' && this.stage === 5) this.advance();
-    } else if (item.type === 'alarm') { this.flags[item.id] = true; this.flags.alarmDisabled = true; this.alarm = false; g.ui.showToast('Alarm relay disabled. No further squad calls through this post.'); }
+    } else if (item.type === 'alarm') {
+      this.flags[item.id] = true; this.flags.alarmDisabled = true; this.alarm = false;
+      if (g.encounters) g.encounters.alarmDisabled = true;
+      g.ui.showToast('Alarm relay disabled. No further squad calls through this post.');
+    }
     else if (item.type === 'supply') {
       this.pickups.push(item.id); pHeal(g.player);
       const absorbed = g.weapons.resupply(item.ammoType, item.ammoAmount);

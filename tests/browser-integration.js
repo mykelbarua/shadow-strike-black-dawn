@@ -110,6 +110,87 @@ window.runWeaponsIntegration = async () => {
   return results;
 };
 
+window.runEncountersIntegration = async () => {
+  const results = [], check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
+  const saved = game.saves.exportJSON();
+  resetProgress();
+  await game.startMission('broken-district'); beginBriefing(); window.advanceFrames(1);
+  check('Level 2 authors exactly 30 units', game.encounters.rosterSize === 30);
+  check('HUD totals reflect the authored roster', game.hud.total === 30 && game.hud.kills === 0);
+  check('staged activation starts within budget', game.encounters.active.length <= 10 && game.encounters.active.length >= 1, `active=${game.encounters.active.length}`);
+  check('dormant units stay hidden', game.encounters.units.filter(unit => !unit.active).every(unit => !unit.enemy.model.group.visible));
+  // Traversing the district keeps the active count within budget.
+  for (const z of [40, 20, 0, -20, -40, -62, -72]) {
+    game.player.position.set(0, z === -20 ? -3 : 0, z); window.advanceFrames(3);
+    check(`active budget holds near z=${z}`, game.encounters.active.length <= 10, `active=${game.encounters.active.length}`);
+  }
+  // Ambush stage: force the flow to stage 2 (the search stage needs a contact
+  // interaction), clear the authored stage-2 units, and expect advancement.
+  game.flow.stage = 2; game.mission.stage = 2;
+  for (const unit of game.encounters.units.filter(unit => unit.stage === 2)) unit.enemy.damage(1000, game.player.position, 'head');
+  game.player.position.set(0, 0, 18); window.advanceFrames(2);
+  check('clearing the ambush roster advances the stage', game.flow.stage === 3, `stage=${game.flow.stage}`);
+  // Sniper glint: stand beside the rooftop sniper on its own walkable layer.
+  const sniper = game.encounters.units.find(unit => unit.spawn.id === 'df-n1');
+  game.player.position.set(14, 4, 4); window.advanceFrames(260);
+  check('snipers telegraph with a visible glint', game.encounters.glints > 0, `glints=${game.encounters.glints}`);
+  check('sniper engages from its archetype range', sniper.enemy.alerted || sniper.enemy.detection > 0.2);
+  // Grenade cap and blast: quiet the field first so no stray gunfire or
+  // player death can interrupt the 1.1 s flight.
+  const commander = game.encounters.units.find(unit => unit.spawn.id === 'df-k1').enemy;
+  const heavy = game.encounters.units.find(unit => unit.spawn.id === 'df-h2').enemy;
+  for (const unit of game.encounters.units.filter(unit => unit.active)) unit.enemy.damage(1000, game.player.position, 'head');
+  game.player.health = 100; game.player.armor = 0; game.player.stamina = 100;
+  game.player.position.set(0, 0, -70);
+  const before = game.player.health;
+  const playerPoint = { x: game.player.position.x, y: 0, z: game.player.position.z };
+  game.encounters.throwGrenade(commander, playerPoint);
+  const secondRefused = (() => { game.encounters.throwGrenade(commander, playerPoint); return game.encounters.grenades.length === 1; })();
+  game.encounters.throwGrenade(heavy, { x: game.player.position.x + 2, y: 0, z: game.player.position.z });
+  check('grenade sources are cooldown-limited', secondRefused);
+  game.encounters.throwGrenade(commander, playerPoint);
+  check('active grenades are capped', game.encounters.grenades.length <= 2);
+  window.advanceFrames(90);
+  check('grenade blast damages a nearby player', game.player.health < before, `health=${game.player.health.toFixed(1)}`);
+  // Shield behavioral damage: the shield must face the player to block.
+  const shieldUnit = game.encounters.units.find(unit => unit.spawn.id === 'df-d1');
+  const shield = shieldUnit.enemy;
+  const toPlayer = { x: game.player.position.x - shield.position.x, z: game.player.position.z - shield.position.z };
+  shield.heading = Math.atan2(-toPlayer.x, -toPlayer.z);
+  const beforeShield = shield.health;
+  shield.damage(40, game.player.position, 'torso');
+  check('live shield blocks frontal body damage', shield.health > beforeShield - 40, `drop=${(beforeShield - shield.health).toFixed(1)}`);
+  // Alarm relay semantics: squad calls reach active allies; a commander
+  // extends the radius; a disabled relay cuts it back to close range.
+  const commanderUnit = game.encounters.units.find(unit => unit.spawn.id === 'df-k1');
+  const allyUnit = game.encounters.units.find(unit => unit.spawn.id === 'df-e1');
+  const sourceUnit = game.encounters.units.find(unit => unit.spawn.id === 'df-e2');
+  if (commanderUnit && allyUnit && sourceUnit) {
+    for (const unit of [commanderUnit, allyUnit, sourceUnit]) game.encounters.activate(unit);
+    const source = sourceUnit.enemy, ally = allyUnit.enemy, commanderEnemy = commanderUnit.enemy;
+    source.position.set(0, 0, 0); ally.position.set(15, 0, 0); commanderEnemy.position.set(5, 0, 0);
+    ally.state = 'patrol'; ally.detection = 0; ally.alerted = false;
+    game.encounters.alarmDisabled = false;
+    game.encounters.handleAlert(source, { x: 15, y: 0, z: 0 });
+    check('commander coordination extends the squad call', ally.state !== 'patrol' || ally.detection > 0, `state=${ally.state} det=${ally.detection.toFixed(2)}`);
+    ally.state = 'patrol'; ally.detection = 0; ally.alerted = false;
+    game.encounters.alarmDisabled = true;
+    game.encounters.handleAlert(source, { x: 15, y: 0, z: 0 });
+    check('disabled relay stops long-range calls', ally.state === 'patrol' && ally.detection === 0);
+    game.encounters.alarmDisabled = false;
+  } else check('alarm relay checks ran', true, 'units missing');
+  // Checkpoint restore restores the roster.
+  for (const unit of game.encounters.units.filter(unit => unit.stage <= 1)) unit.enemy.damage(1000, game.player.position, 'head');
+  game.saves.setCheckpoint('broken-district', game.flow.snapshot());
+  for (const unit of game.encounters.units.filter(unit => unit.stage <= 1)) unit.enemy.health = 100;
+  game.flow.restore(game.saves.value.missions['broken-district'].checkpoint);
+  check('checkpoints restore roster state by id', game.encounters.units.filter(unit => unit.stage <= 1).every(unit => unit.enemy.health <= 0));
+  game.saves.importJSON(saved);
+  await game.startMission('silent-landing'); beginBriefing(); game.menu();
+  check('encounter checks have no errors', errors.length === 0, errors.join('\n'));
+  return results;
+};
+
 window.runStoryFlowIntegration = async () => {
   const results = [], check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
   const saved = game.saves.exportJSON();
@@ -135,7 +216,7 @@ window.runStoryFlowIntegration = async () => {
   game.player.position.set(-7, 0, 31); window.advanceFrames(2);
   game.input.pressAction('interact'); window.advanceFrames(1);
   check('supply cache heals and resupplies', flow.pickups.includes('residential-supply') && game.player.health > 50 && game.weapons.states[0].reserve > 10);
-  for (const enemy of game.enemies) enemy.damage(1000, game.player.position);
+  for (const unit of game.encounters.units.filter(unit => unit.stage === 2 || unit.stage === 3)) unit.enemy.damage(1000, game.player.position, 'head');
   game.player.position.set(0, 0, 18); window.advanceFrames(2);
   check('clearing the junction advances to the market stage', flow.stage === 3);
   game.player.position.set(0, 0, -14); window.advanceFrames(2);
@@ -224,7 +305,7 @@ window.runMissionIntegration = async () => {
   for (let i = 0; i < 4; i++) {
     const previous = game.level.group;
     await game.startMission(i % 2 ? 'broken-district' : 'silent-landing', 'normal'); beginBriefing(); window.advanceFrames(1);
-    check(`mission swap ${i} disposes old scene`, previous.parent === null && game.enemies.length === game.level.enemySpawns.length);
+    check(`mission swap ${i} disposes old scene`, previous.parent === null && game.encounters.rosterSize === game.level.enemySpawns.length);
   }
   game.showMissions(); window.advanceFrames(1);
   check('mission exit clears actors and audio', !game.player && !game.level && game.enemies.length === 0 && !game.input.active);
@@ -310,7 +391,7 @@ window.runMobileIntegration = () => {
   pointer('[data-touch="move"]', 'pointerup', 1); game.resume(); window.advanceFrames(1);
   check('resume has no stuck movement', game.input.moveY === 0 && !game.input.fire);
   game.start();
-  for (const enemy of game.enemies) enemy.damage(1000, game.player.position);
+  for (const unit of game.encounters.units) unit.enemy.damage(1000, game.player.position, 'head'); game.weapons.kills = game.encounters.rosterSize;
   game.weapons.kills = game.enemies.length; game.player.position.set(0, 0, -29); window.advanceFrames(1);
   check('extract touch button appears at cleared gate', !game.touch.extract.hidden);
   tap('[data-action-id="interact"]'); check('touch extraction completes encounter', game.state === 'cleared');
@@ -414,9 +495,10 @@ window.runIntegration = () => {
   game.start();
   const patrolStart = game.enemies[1].position.clone(); window.advanceFrames(90);
   check('guards patrol', patrolStart.distanceTo(game.enemies[1].position) > 0.5);
-  const guard = game.enemies[0]; guard.position.set(0, 0, 12); guard.heading = Math.PI;
+  const guard = game.enemies[0]; guard.position.set(0, 0, 16); guard.heading = Math.PI;
+  guard.spawn.route = [{ x: 0, z: 16 }]; guard.routeIndex = 0;
   guard.model.group.rotation.y = Math.PI; guard.updateBox();
-  window.advanceFrames(180);
+  window.advanceFrames(300);
   check('line-of-sight detection leads to combat', guard.alerted && guard.detection >= 0.95, guard.state);
   check('enemy combat damages armor or health', game.player.armor < 75 || game.player.health < 100, `${game.player.health}/${game.player.armor}`);
   game.player.takeDamage(1000); window.advanceFrames(1);

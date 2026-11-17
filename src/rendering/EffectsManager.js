@@ -17,6 +17,12 @@ export class EffectsManager {
     this.midpoint = new THREE.Vector3();
     this.direction = new THREE.Vector3();
     this.axis = new THREE.Vector3(0, 0, 1);
+    this.grenadeMeshes = [0, 1].map(() => {
+      const mesh = new THREE.Mesh(this.geometry, this.sparkMaterial);
+      mesh.visible = false; mesh.frustumCulled = false; mesh.scale.setScalar(0.09);
+      scene.add(mesh);
+      return mesh;
+    });
   }
   next() {
     const item = this.pool[this.cursor];
@@ -40,11 +46,26 @@ export class EffectsManager {
       item.vx = (Math.random() - 0.5) * 3; item.vy = 1 + Math.random() * 2; item.vz = (Math.random() - 0.5) * 3;
     }
   }
-  flash(point) {
+  flash(point, scale = 1) {
     const item = this.next(); item.kind = 2; item.life = 0.045;
-    item.mesh.position.copy(point); item.mesh.scale.set(0.16, 0.12, 0.18);
+    item.mesh.position.copy(point); item.mesh.scale.set(0.16 * scale, 0.12 * scale, 0.18 * scale);
     item.mesh.rotation.set(Math.random(), Math.random(), Math.random());
   }
+  explosion(point) {
+    for (let i = 0; i < 8; i++) {
+      const item = this.next(); item.kind = 1; item.life = 0.3 + Math.random() * 0.3;
+      item.mesh.position.copy(point); item.mesh.scale.setScalar(0.06 + Math.random() * 0.06);
+      item.vx = (Math.random() - 0.5) * 6; item.vy = 2 + Math.random() * 3; item.vz = (Math.random() - 0.5) * 6;
+    }
+    this.flash(point, 3);
+  }
+  // Grenade visuals use two dedicated meshes (the simulation caps active
+  // grenades at two), positioned by EncounterManager each frame.
+  showGrenade(index, pos) {
+    const mesh = this.grenadeMeshes[index % this.grenadeMeshes.length];
+    mesh.visible = true; mesh.position.set(pos.x, Math.max(0.1, pos.y), pos.z);
+  }
+  hideGrenade(index) { this.grenadeMeshes[index % this.grenadeMeshes.length].visible = false; }
   shell(point, right) {
     const item = this.next(); item.kind = 1; item.life = 0.65;
     item.mesh.position.copy(point); item.mesh.scale.set(0.025, 0.025, 0.07);
@@ -67,9 +88,10 @@ export class EffectsManager {
       }
     }
   }
-  reset() { for (const item of this.pool) { item.life = 0; item.mesh.visible = false; } this.active = 0; }
+  reset() { for (const item of this.pool) { item.life = 0; item.mesh.visible = false; } for (const mesh of this.grenadeMeshes) mesh.visible = false; this.active = 0; }
   dispose() {
     for (const item of this.pool) item.mesh.removeFromParent();
+    for (const mesh of this.grenadeMeshes) mesh.removeFromParent();
     this.geometry.dispose(); this.material.dispose(); this.sparkMaterial.dispose();
   }
 }

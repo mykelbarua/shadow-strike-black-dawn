@@ -31,9 +31,40 @@ export class BrokenDistrict extends Level {
     this.box(21.5, -0.3, -65, 7, 0.6, 30, this.concrete);
     this.box(0, 0.015, -4, 12, 0.025, 150, this.dark);
     this.buildDistrict(); this.buildDistrictBackdrop();
+    // 30 authored Dominion units across seven stages: 12 rifle, 5 assault,
+    // 4 snipers, 3 shield, 3 operators, 2 heavies, 1 commander. Staged
+    // activation keeps at most 10 in full simulation.
     this.enemySpawns = [
-      { id: 'district-entrance-1', x: -2, z: 43, route: [{ x: -2, z: 43 }, { x: -2, z: 35 }] },
-      { id: 'district-entrance-2', x: 7, z: 34, route: [{ x: 7, z: 34 }, { x: 10, z: 34 }] },
+      { id: 'df-e1', archetype: 'rifle', stage: 0, group: 0, x: -2, z: 43, route: [{ x: -2, z: 43 }, { x: -2, z: 35 }] },
+      { id: 'df-e2', archetype: 'rifle', stage: 0, group: 0, x: 7, z: 34, route: [{ x: 7, z: 34 }, { x: 10, z: 34 }] },
+      { id: 'df-r1', archetype: 'rifle', stage: 1, group: 1, x: -8, z: 30, route: [{ x: -8, z: 30 }, { x: -8, z: 24 }] },
+      { id: 'df-r2', archetype: 'rifle', stage: 1, group: 1, x: 0, z: 30, route: [{ x: 0, z: 30 }, { x: 4, z: 30 }] },
+      { id: 'df-r3', archetype: 'rifle', stage: 1, group: 1, x: 10, z: 28, route: [{ x: 10, z: 28 }, { x: 10, z: 34 }] },
+      { id: 'df-o1', archetype: 'operator', stage: 1, group: 1, x: -7, z: 38, route: [{ x: -7, z: 38 }, { x: -9, z: 33 }] },
+      { id: 'df-a1', archetype: 'rifle', stage: 2, group: 2, x: -6, z: 14, route: [{ x: -6, z: 14 }, { x: -6, z: 12 }] },
+      { id: 'df-a2', archetype: 'rifle', stage: 2, group: 2, x: 6, z: 16, route: [{ x: 6, z: 16 }, { x: 6, z: 13 }] },
+      { id: 'df-a3', archetype: 'rifle', stage: 2, group: 2, x: 2, z: 10, route: [{ x: 2, z: 10 }, { x: -1, z: 10 }] },
+      { id: 'df-s1', archetype: 'assault', stage: 2, group: 2, x: -3, z: 17, route: [{ x: -3, z: 17 }, { x: -5, z: 15 }] },
+      { id: 'df-s2', archetype: 'assault', stage: 2, group: 2, x: 5, z: 12, route: [{ x: 5, z: 12 }, { x: 7, z: 14 }] },
+      { id: 'df-m1', archetype: 'rifle', stage: 3, group: 3, x: 0, z: -2, route: [{ x: 0, z: -2 }, { x: -2, z: -6 }] },
+      { id: 'df-m2', archetype: 'rifle', stage: 3, group: 3, x: -8, z: -12, route: [{ x: -8, z: -12 }, { x: -8, z: -8 }] },
+      { id: 'df-n1', archetype: 'sniper', stage: 3, group: 3, x: 16, y: 4, z: 4, route: [{ x: 16, y: 4, z: 4 }] },
+      { id: 'df-n2', archetype: 'sniper', stage: 3, group: 3, x: -22, z: -6, route: [{ x: -22, z: -6 }] },
+      { id: 'df-d1', archetype: 'shield', stage: 3, group: 3, x: 3, z: -9, route: [{ x: 3, z: -9 }, { x: 3, z: -5 }] },
+      { id: 'df-u1', archetype: 'assault', stage: 4, group: 4, x: 21.5, y: -3, z: -24, route: [{ x: 21.5, y: -3, z: -24 }, { x: 21.5, y: -3, z: -28 }] },
+      { id: 'df-u2', archetype: 'assault', stage: 4, group: 4, x: 21.5, y: -3, z: -30, route: [{ x: 21.5, y: -3, z: -30 }, { x: 21.5, y: -3, z: -35 }] },
+      { id: 'df-u3', archetype: 'assault', stage: 4, group: 4, x: 21.5, y: -3, z: -36, route: [{ x: 21.5, y: -3, z: -36 }, { x: 21.5, y: -3, z: -30 }] },
+      { id: 'df-o2', archetype: 'operator', stage: 4, group: 4, x: 21.5, y: -3, z: -22, route: [{ x: 21.5, y: -3, z: -22 }, { x: 21.5, y: -3, z: -25 }] },
+      { id: 'df-c1', archetype: 'rifle', stage: 5, group: 5, x: -6, z: -50, route: [{ x: -6, z: -50 }, { x: -6, z: -45 }] },
+      { id: 'df-c2', archetype: 'rifle', stage: 5, group: 5, x: 6, z: -55, route: [{ x: 6, z: -55 }, { x: 6, z: -50 }] },
+      { id: 'df-n3', archetype: 'sniper', stage: 5, group: 5, x: -22, z: -52, route: [{ x: -22, z: -52 }] },
+      { id: 'df-n4', archetype: 'sniper', stage: 5, group: 5, x: 25, z: -44, route: [{ x: 25, z: -44 }] },
+      { id: 'df-d2', archetype: 'shield', stage: 5, group: 5, x: -4, z: -60, route: [{ x: -4, z: -60 }, { x: -4, z: -56 }] },
+      { id: 'df-d3', archetype: 'shield', stage: 5, group: 5, x: 10, z: -62, route: [{ x: 10, z: -62 }, { x: 10, z: -57 }] },
+      { id: 'df-h1', archetype: 'heavy', stage: 5, group: 5, x: 0, z: -62, route: [{ x: 0, z: -62 }, { x: 0, z: -58 }] },
+      { id: 'df-o3', archetype: 'operator', stage: 5, group: 5, x: -10, z: -46, route: [{ x: -10, z: -46 }, { x: -8, z: -50 }] },
+      { id: 'df-h2', archetype: 'heavy', stage: 6, group: 6, x: -3, z: -70, route: [{ x: -3, z: -70 }, { x: -3, z: -74 }] },
+      { id: 'df-k1', archetype: 'commander', stage: 6, group: 6, x: 4, z: -72, route: [{ x: 4, z: -72 }, { x: 4, z: -74 }] },
     ];
     this.exitMarker = this.box(0, 0.06, -75, 4, 0.06, 3, this.cyan); this.exitMarker.visible = false;
   }

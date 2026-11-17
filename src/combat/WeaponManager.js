@@ -94,9 +94,13 @@ export class WeaponManager {
       }
       if (victim) {
         const relativeHeight = this.target.y - victim.position.y;
-        const zone = relativeHeight > 1.48 ? definition.headshot : relativeHeight < 0.65 ? 0.7 : 1;
+        const zone = relativeHeight > 1.48 ? 'head' : relativeHeight < 0.65 ? 'legs' : 'torso';
+        const multiplier = zone === 'head' ? definition.headshot : zone === 'legs' ? 0.7 : 1;
         const falloff = Math.max(definition.falloffFloor, 1 - Math.max(0, distance - definition.range) / definition.falloffSpan);
-        damageByVictim.set(victim, (damageByVictim.get(victim) || 0) + definition.damage * zone * falloff);
+        const entry = damageByVictim.get(victim) || { amount: 0, zone };
+        entry.amount += definition.damage * multiplier * falloff;
+        if (zone === 'head') entry.zone = 'head';
+        damageByVictim.set(victim, entry);
         hitAny = true;
       } else if (obstruction.distance < barrelDistance - 0.15 || (!victim && world.obstacle && world.distance < wallDistance)) {
         wallDistance = world.distance; wallMetal = (obstruction.obstacle || world.obstacle)?.material === 'metal';
@@ -104,14 +108,14 @@ export class WeaponManager {
       }
       g.effects.tracer(this.muzzle, this.target);
     }
-    for (const [victim, damage] of damageByVictim) {
-      const killed = victim.damage(damage, g.player.position);
+    for (const [victim, entry] of damageByVictim) {
+      const killed = victim.damage(entry.amount, g.player.position, entry.zone);
       g.ui.hit(killed); g.audio.hit();
       if (killed) { this.kills++; killedAny = true; }
     }
     if (hitAny) this.hits++;
     if (killedAny) {
-      const remaining = g.enemies.filter(enemy => enemy.health > 0).length;
+      const remaining = g.encounters.rosterSize - g.encounters.killCount;
       g.ui.showToast(remaining ? `Hostile neutralized · ${remaining} remaining` : 'All hostiles neutralized', 2.3);
     }
     if (!hitAny && wallPoint) g.effects.impact(wallPoint, wallMetal);
@@ -133,11 +137,11 @@ export class WeaponManager {
     }
     this.target.copy(this.origin).addScaledVector(this.direction, distance);
     if (victim) {
-      const killed = victim.damage(definition.damage, g.player.position);
+      const killed = victim.damage(definition.damage, g.player.position, 'torso');
       this.hits++; g.ui.hit(killed); g.audio.hit();
       if (killed) {
         this.kills++;
-        const remaining = g.enemies.filter(enemy => enemy.health > 0).length;
+        const remaining = g.encounters.rosterSize - g.encounters.killCount;
         g.ui.showToast(remaining ? `Hostile neutralized · ${remaining} remaining` : 'All hostiles neutralized', 2.3);
       }
       g.effects.impact(this.target, false);
