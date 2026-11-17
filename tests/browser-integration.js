@@ -10,6 +10,25 @@ const game = new Game(document.querySelector('#game'), document.querySelector('#
 document.querySelector('#boot').remove();
 window.shadowStrike = { snapshot: () => ({ ...game.snapshot(), errors: [...errors] }) };
 
+window.runMapIntegration = async () => {
+  await game.startMission('silent-landing'); window.advanceFrames(1);
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  game.input.pressAction('map'); window.advanceFrames(1);
+  check('M action opens map and stops combat', game.state === 'map' && !game.map.panel.hidden && !game.input.active);
+  check('legend provides route context without enemy positions', game.map.panel.textContent.includes('Enemy positions are not revealed'));
+  game.map.routeVisible = true; game.map.draw();
+  check('route uses collision-aware waypoints', game.map.route.length > 0);
+  game.map.close(); window.advanceFrames(1);
+  check('closing map resumes gameplay', game.state === 'playing' && game.input.active);
+  game.applySettings({ minimap: false, objectiveMarkers: false }); window.advanceFrames(1);
+  check('navigation aids can be hidden', game.map.mini.hidden && game.map.marker.hidden);
+  game.applySettings({ minimap: true, objectiveMarkers: true });
+  game.showMissions(); window.advanceFrames(1);
+  check('leaving mission clears map markers', game.map.mini.hidden && game.map.marker.hidden && game.map.route.length === 0);
+  await game.startMission('silent-landing'); game.menu();
+  check('map has no errors', errors.length === 0); return results;
+};
+
 window.runMissionIntegration = async () => {
   const results = [];
   const check = (name, pass) => results.push({ name, pass: Boolean(pass) });

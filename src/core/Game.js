@@ -5,6 +5,7 @@ import { Level } from '../world/Level.js';
 import { MissionManager } from '../world/MissionManager.js';
 import { SaveManager } from './SaveManager.js';
 import { MissionSelect } from '../ui/MissionSelect.js';
+import { MissionMap } from '../ui/MissionMap.js';
 import { DIFFICULTIES } from '../data/missions.js';
 import { traceWorld } from '../world/Collision.js';
 import { InputManager } from '../input/InputManager.js';
@@ -51,6 +52,8 @@ export class Game {
     loading.innerHTML = '<div class="overlay-card"><div class="eyebrow">ESTABLISHING UPLINK</div><h2>LOADING<br>MISSION</h2><p>Preparing local environment and equipment…</p></div>';
     root.append(loading); this.ui.screens = [...root.querySelectorAll('[data-screen]')];
     this.touch = new TouchControls(root, this.input, this.settings.value);
+    this.map = new MissionMap(this, root);
+    for (const action of ['map', 'route']) this.touch.element.querySelector(`[data-action-id="${action}"]`).hidden = false;
     this.input.onTouchMode = enabled => this.touch.setEnabled(enabled);
     this.input.onUnlock = () => this.pause();
     this.input.onBlur = () => this.pause();
@@ -70,6 +73,7 @@ export class Game {
     if (!this.settings.storageAvailable) this.ui.showToast('Browser storage is unavailable. Settings apply for this session.');
   }
   unloadMission() {
+    this.map?.clear();
     this.input.active = false; this.input.unlock(); this.effects.reset(); this.audio.setPaused(true);
     this.enemies?.forEach(enemy => enemy.dispose()); this.enemies = [];
     this.player?.dispose(); this.player = null;
@@ -166,6 +170,7 @@ export class Game {
     this.fps += (1 / rawDt - this.fps) * 0.04;
     if (this.input.consumeAction('performance')) this.applySettings({ showFps: !this.settings.value.showFps });
     if (this.input.consumeAction('pause') && !this.ui.modalOpen && this.state === 'playing') this.pause();
+    this.map.update(dt);
     if (this.state === 'playing') {
       this.elapsed += dt;
       this.player.update(dt, this.input, this.camera, this.time);
@@ -228,7 +233,7 @@ export class Game {
   }
   dispose() {
     cancelAnimationFrame(this.frame);
-    this.touch.dispose(); this.input.dispose(); this.ui.dispose(); this.enemies.forEach(enemy => enemy.dispose());
+    this.map.dispose(); this.touch.dispose(); this.input.dispose(); this.ui.dispose(); this.enemies.forEach(enemy => enemy.dispose());
     this.effects.dispose(); this.audio.dispose(); this.player?.dispose(); this.level?.dispose(); this.view.dispose();
   }
 }

@@ -4,14 +4,14 @@ export const SETTINGS_KEY = 'shadow-strike.settings.v1';
 export const DEFAULT_SETTINGS = Object.freeze({
   quality: 'medium', sensitivity: 1, touchSensitivity: 1, fov: 68,
   master: 0.65, music: 0.35, effects: 0.75,
-  mute: false, invertY: false, reducedMotion: false, showFps: false,
+  mute: false, invertY: false, reducedMotion: false, showFps: false, minimap: true, objectiveMarkers: true,
   bindings: DEFAULT_BINDINGS,
 });
 
 export function sanitizeSettings(value) {
   const source = value && typeof value === 'object' ? value : {};
   const result = { ...DEFAULT_SETTINGS, bindings: sanitizeBindings(source.bindings) };
-  for (const key of ['mute', 'invertY', 'reducedMotion', 'showFps']) {
+  for (const key of ['mute', 'invertY', 'reducedMotion', 'showFps', 'minimap', 'objectiveMarkers']) {
     if (typeof source[key] === 'boolean') result[key] = source[key];
   }
   if (['low', 'medium', 'high'].includes(source.quality)) result.quality = source.quality;
