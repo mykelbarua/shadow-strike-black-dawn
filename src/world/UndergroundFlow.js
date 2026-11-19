@@ -13,6 +13,7 @@ import { BREACH_STAGE, BREACH_ITEMS, disableNode, nodesComplete } from './Contai
 import { FALSE_MAYA_STAGE, FALSE_MAYA_ITEM, FALSE_MAYA_BEATS, recordRevelation, drawFalseMaya } from './FalseMaya.js';
 import { KADE_STAGE, KADE_ITEMS, KADE_PHASES } from './WardenKade.js';
 import { RELAY_STAGE, RELAY_ITEM, RELAY_OPTIONS, relayOutcome, commitRelay } from './FinalRelay.js';
+import { ENDING_STAGE, ENDING_ITEM, ENDING_BEATS, undergroundReport } from './UndergroundEnding.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
@@ -24,8 +25,8 @@ export class UndergroundFlow extends MissionFlow {
       { id: 'shelter-kit', type: 'kit', label: 'Collect optional tactical kit and filter mask', x: 6, y: -3, z: -151 },
       { id: 'battery-crate', type: 'battery', label: 'Replace flashlight battery', x: -5, y: -3, z: -147 },
     ];
-    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE, SIGNAL_STAGE, BREACH_STAGE, FALSE_MAYA_STAGE, KADE_STAGE, RELAY_STAGE];
-    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...BREACH_ITEMS, FALSE_MAYA_ITEM, ...KADE_ITEMS, RELAY_ITEM, ...this.itemsGear].map(item => ({ ...item }));
+    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE, SIGNAL_STAGE, BREACH_STAGE, FALSE_MAYA_STAGE, KADE_STAGE, RELAY_STAGE, ENDING_STAGE];
+    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...BREACH_ITEMS, FALSE_MAYA_ITEM, ...KADE_ITEMS, RELAY_ITEM, ENDING_ITEM, ...this.itemsGear].map(item => ({ ...item }));
     this.openingKey = event => {
       if (event.code === 'Escape' && game.state === 'cinematic') {
         event.preventDefault(); game.pause();
@@ -76,8 +77,8 @@ export class UndergroundFlow extends MissionFlow {
   }
 
   beginSequence(beats, revelation = false) {
-    const g = this.game;
-    this.sequenceKind = revelation ? 'revelation' : 'opening';
+    const g = this.game, ending = revelation === 'ending';
+    this.sequenceKind = ending ? 'ending' : revelation ? 'revelation' : 'opening';
     this.stopCues();
     if (!revelation) g.level.setPostCrash(false);
     g.state = 'cinematic';
@@ -104,18 +105,20 @@ export class UndergroundFlow extends MissionFlow {
       if (beat.cue === 'rain') cue = g.audio.noise(1.4, 0.22, 800);
       if (cue) this.cues.push(cue);
     }, (beat, progress, dt = 0) => {
-      if (revelation) drawFalseMaya(g.level, g.view.camera, beat, progress, g.settings.value);
+      if (ending) { g.view.camera.position.set(2, -1.2, -353); g.view.camera.lookAt(0, -1, -364); }
+      else if (revelation) drawFalseMaya(g.level, g.view.camera, beat, progress, g.settings.value);
       else g.level.drawOpening(g.view.camera, beat.shot, progress, g.settings.value, dt);
     }, () => {
       this.stopCues();
-      if (revelation) { recordRevelation(this.flags); this.stage = 8; this.pendingCheckpoint = true; }
+      if (ending) this.flags['ending-seen'] = true;
+      else if (revelation) { recordRevelation(this.flags); this.stage = 8; this.pendingCheckpoint = true; }
       else { g.level.setPostCrash(true); g.player.position.set(g.level.spawn.x, g.level.spawn.y, g.level.spawn.z); }
       this.ready = true;
       this.skipButton.hidden = true;
       this.continueButton.hidden = false;
       this.continueButton.focus();
-      speaker.textContent = revelation ? 'SYNTHETIC SIGNAL EXPOSED' : 'THE DERAILMENT';
-      line.textContent = revelation ? 'The projection was false. A live Maya transmission warned Vale about Kade. Vale’s identity remains unverified.' : 'Vale regains consciousness in the damaged carriage.';
+      speaker.textContent = ending ? 'SIEGE OF IRON HARBOR / NEXT' : revelation ? 'SYNTHETIC SIGNAL EXPOSED' : 'THE DERAILMENT';
+      line.textContent = ending ? 'The Underground Signal is complete. Iron Harbor and the retained relay outcome are next.' : revelation ? 'The projection was false. A live Maya transmission warned Vale about Kade. Vale’s identity remains unverified.' : 'Vale regains consciousness in the damaged carriage.';
       if (!revelation) g.level.drawOpening(g.view.camera, 'crash', 1, g.settings.value, 0);
       g.audio.setPaused(true);
     });
@@ -143,6 +146,7 @@ export class UndergroundFlow extends MissionFlow {
   continueOpening() {
     if (!this.ready || this.game.state !== 'cinematic') return;
     this.ready = false;
+    if (this.sequenceKind === 'ending') { this.completeUnderground(); return; }
     this.game.camera.reset();
     this.game.enterMission();
   }
@@ -171,6 +175,7 @@ export class UndergroundFlow extends MissionFlow {
       return;
     }
     if (!item) return;
+    if (item.type === 'ending') { if (relayOutcome(g.saves.mission(g.mission.id).choices) && this.flags['kade-defeated']) this.beginSequence(ENDING_BEATS, 'ending'); else g.ui.showToast('Commit a relay outcome before boarding the elevator.'); return; }
     if (item.type === 'final-relay') { this.offerRelay(); return; }
     if (item.type === 'kade-panel') {
       if (this.stage === 9 && g.level.kade.counter(item.phase)) {
@@ -252,6 +257,15 @@ export class UndergroundFlow extends MissionFlow {
     }
     g.level.syncSurvival(this.flags);
     refreshUndergroundNavigation(g);
+  }
+
+  completeUnderground() {
+    const g = this.game, report = undergroundReport(this), record = g.saves.mission(g.mission.id);
+    g.saves.setMission(g.mission.id, { score: Math.max(record.score, report.score), optional: { research: report.optional.research, maintenanceLedger: report.optional.maintenanceLedger, powerIsolated: report.optional.powerIsolated, subjectsSpared: report.optional.subjectsSpared } });
+    g.finish(true);
+    g.ui.root.querySelector('[data-hud="resultEyebrow"]').textContent = 'THE UNDERGROUND SIGNAL / COMPLETE';
+    g.ui.root.querySelector('[data-hud="resultTitle"]').textContent = 'SIGNAL SILENCED';
+    g.ui.root.querySelector('[data-hud="resultCopy"]').textContent = `Difficulty: ${report.difficulty} · Score: ${report.score} · Evidence: ${report.evidence.length} · Memories: ${report.optional.memories}/5. Survivors: ${report.survivor}. Subjects: ${report.subjects.released} released, ${report.subjects.stunned} stunned, ${report.subjects.killed} killed. Relay: ${report.relay}. Optional: research ${report.optional.research ? 'yes' : 'no'}, ledger ${report.optional.maintenanceLedger ? 'yes' : 'no'}, power ${report.optional.powerIsolated ? 'isolated' : 'live'}. Next: Siege of Iron Harbor.`;
   }
 
   offerRelay() {

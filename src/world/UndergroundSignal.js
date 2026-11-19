@@ -11,6 +11,7 @@ import { buildContainment, syncContainment, BREACH_ROSTER } from './ContainmentB
 import { buildFalseMaya } from './FalseMaya.js';
 import { buildKadeArena } from './WardenKade.js';
 import { buildFinalRelay, syncFinalRelay } from './FinalRelay.js';
+import { buildEnding } from './UndergroundEnding.js';
 
 const SHOTS = {
   street: { position: [7, 7, 34], target: [0, 5, 24], move: [-1.4, 0, -1.6] },
@@ -53,6 +54,7 @@ export class UndergroundSignal extends Level {
     buildFalseMaya(this);
     buildKadeArena(this);
     buildFinalRelay(this);
+    buildEnding(this);
     this.optionalAccess = this.box(5, -1.5, -158, 1.5, 3, .2, this.rust);
     this.label('OPTIONAL SUPPLY / ACCESS CHARGE', 5, .2, -157.8, 6, .4);
     this.flareLight = new THREE.PointLight('#ffb66c', 90, 18); this.flareLight.visible = false; this.group.add(this.flareLight);

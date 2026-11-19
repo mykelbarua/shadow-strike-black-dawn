@@ -405,6 +405,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** Iron Harbor gameplay is intentionally outside scope; only its carryover state is prepared. Visual acceptance and physical-device pacing remain unverified.
 
-**Commit:** this step — `feat(story): add level-3 relay decision`. **Remote:** none. **Next:** Step 14 — ending and report.
+**Commit:** `1fecbda` — `feat(story): add level-3 relay decision`. **Remote:** none. **Next:** Step 14 — ending and report.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 14 — Ending and Report ✅
+
+**Implemented/files:** `UndergroundEnding.js` adds the elevator sequence, live Maya dialogue, Iron Harbor reveal and explicit Level 4 teaser. Flow uses normal/skip convergence, completes only Level 3 and renders time, difficulty, score, evidence, memories, survivors, subject outcomes, relay and optional objectives in the results screen. Best score and optional objectives persist; selection still contains three missions.
+
+**Tests/result:** 80/80 Node tests; production build; 364/364 sequential phone-size browser checks passed with zero captured errors. Nine ending checks cover normal/skip completion, independent records, report fields and clean selection return. Corrected a syntax error in the new Node report fixture before the successful run.
+
+**Limitations:** The Iron Harbor reveal is authored dialogue/title treatment, not a playable Level 4. Elevator camera is static and reduced-motion safe. Visual acceptance, physical-device pacing and FPS remain outstanding.
+
+**Commit:** this step — `feat(level-3): add ending and mission results`. **Remote:** none. **Next:** Step 15 — polish/accessibility.
 
 **Committed locally. Nothing was pushed.**

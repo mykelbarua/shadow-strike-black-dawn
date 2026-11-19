@@ -400,6 +400,23 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runEndingIntegration = async () => {
+  const results=[],check=(name,pass)=>results.push({name,pass:Boolean(pass)}),saved=game.saves.exportJSON();
+  try{
+    for(const skip of [false,true]){
+      resetProgress();await game.startMission('underground-signal');beginBriefing();game.flow.skipOpening();game.flow.continueOpening();
+      const f=game.flow;f.flags['kade-defeated']=true;f.stage=10;game.player.position.set(0,-3,-357);f.commitRelayDecision('relay-copy-disable');
+      f.currentItem=f.items.find(item=>item.type==='ending');f.interact();
+      check('elevator sequence holds input until report',game.state==='cinematic'&&!game.input.active);
+      if(skip)f.skipOpening();else f.sequence.update(30);f.continueOpening();
+      check(`${skip?'skipped':'natural'} ending completes only Level 3`,game.state==='cleared'&&game.saves.mission('underground-signal').completed&&!game.saves.mission('silent-landing').completed&&!game.saves.mission('broken-district').completed);
+      check('report includes difficulty, score, evidence, survivors, subjects and relay', ['Difficulty:','Score:','Evidence:','Survivors:','Subjects:','Relay:','Iron Harbor'].every(text=>game.ui.root.querySelector('[data-hud="resultCopy"]').textContent.includes(text)));
+      game.showMissions();check('return shows all three missions with no scene actors',game.selection.element.querySelectorAll('[data-start-mission]').length===3&&!game.level&&!game.player);
+    }
+  }finally{game.saves.importJSON(saved);await game.startMission('silent-landing');beginBriefing();game.menu();}
+  check('ending captures no errors',errors.length===0);return results;
+};
+
 window.runRelayIntegration = async () => {
   const results=[],check=(name,pass)=>results.push({name,pass:Boolean(pass)}),saved=game.saves.exportJSON();
   try{
