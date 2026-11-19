@@ -6,6 +6,7 @@ import { buildPlatform, syncPlatform, PLATFORM_ROSTER } from './PlatformZero.js'
 import { buildMapBoards } from './UndergroundNavigation.js';
 import { buildEcho, ECHO_ROSTER, gasActive } from './EchoTunnels.js';
 import { buildShelter } from './SurvivorShelter.js';
+import { buildSignalChamber } from './SignalChamber.js';
 
 const SHOTS = {
   street: { position: [7, 7, 34], target: [0, 5, 24], move: [-1.4, 0, -1.6] },
@@ -43,6 +44,7 @@ export class UndergroundSignal extends Level {
     buildMapBoards(this);
     buildEcho(this);
     buildShelter(this);
+    buildSignalChamber(this);
     this.optionalAccess = this.box(5, -1.5, -158, 1.5, 3, .2, this.rust);
     this.label('OPTIONAL SUPPLY / ACCESS CHARGE', 5, .2, -157.8, 6, .4);
     this.flareLight = new THREE.PointLight('#ffb66c', 90, 18); this.flareLight.visible = false; this.group.add(this.flareLight);
@@ -222,6 +224,7 @@ export class UndergroundSignal extends Level {
 
   update(dt, time, quality) {
     this.echoGas.material = gasActive(time) ? this.lamp : this.teal;
+    for (const ring of this.relayRings) { ring.visible = quality !== 'low' || ring === this.relayRings[0]; ring.rotation.y += dt * .15; }
     if (this.crashed && this.hazardStrip.material === this.lamp) this.hazardStrip.visible = quality === 'low' || Math.sin(time * 3) > -0.65;
     else this.hazardStrip.visible = true;
   }

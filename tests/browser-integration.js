@@ -400,6 +400,26 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runSignalIntegration = async () => {
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON(), settings = { ...game.settings.value };
+  try {
+    resetProgress(); await game.startMission('underground-signal'); beginBriefing(); game.flow.skipOpening(); game.flow.continueOpening();
+    const f = game.flow; f.stage = 6; game.player.position.set(0, -3, -191);
+    const act = id => { f.currentItem = f.items.find(item => item.id === id); f.interact(); };
+    act('relay-terminal'); check('relay requires the restricted recording', !f.flags['relay-terminal']);
+    for (let i = 1; i <= 5; i++) { act(`fragment-${i}`); act(`fragment-${i}`); }
+    act('vale-recording'); act('vale-recording');
+    check('five optional fragments and recording persist once', f.evidence.length === 6 && game.saves.mission('underground-signal').evidence.length === 6);
+    check('recording leaves Vale identity unresolved', game.ui.subtitle.textContent.includes('unresolved'));
+    game.applySettings({ subtitleScale: 1.5, mute: true, quality: 'low' });
+    check('subtitle and silent Low settings apply', game.ui.root.style.getPropertyValue('--subtitle-scale') === '1.5' && game.audio.settings.mute);
+    const group = game.level.group; game.showMissions();
+    check('chamber teardown removes its scene', group.parent === null);
+  } finally { game.applySettings(settings); game.saves.importJSON(saved); await game.startMission('silent-landing'); beginBriefing(); game.menu(); }
+  check('signal chamber captures no errors', errors.length === 0); return results;
+};
+
 window.runGearIntegration = async () => {
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   const saved = game.saves.exportJSON();

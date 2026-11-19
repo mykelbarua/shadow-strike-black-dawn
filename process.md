@@ -345,6 +345,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** Thermal/sensor scans provide bounded contact readouts and existing local tags, not a full-screen thermal shader. Active timed effects end on checkpoint reload; spent charges and remaining cooldown persist. Optional kit is not needed for authored routes. Visual and physical-device acceptance remain outstanding.
 
-**Commit:** this step — `feat(equipment): add underground tactical gear and hazards`. **Remote:** none. **Next:** Step 9 — Signal Chamber.
+**Commit:** `b1e96a3` — `feat(equipment): add underground tactical gear and hazards`. **Remote:** none. **Next:** Step 9 — Signal Chamber.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 9 — Signal Chamber ✅
+
+**Implemented/files:** `SignalChamber.js` builds relay rings, observation bays, research terminals, five optional unverified memory fragments and the restricted VALE recording. Flow gates relay access on that recording, persists records idempotently and keeps Vale’s identity unresolved. Settings/UI/CSS add bounded subtitle scaling; Low uses one relay ring.
+
+**Tests/result:** 74/74 Node tests; production build; 306/306 sequential phone-size browser checks passed with zero captured errors, including six chamber checks covering terminal gating, evidence uniqueness, identity wording, silent/Low settings and teardown.
+
+**Limitations:** Research presentation is procedural geometry and subtitles; no recorded voice track. Visual acceptance and physical-device performance remain outstanding.
+
+**Commit:** this step — `feat(level-3): build helios signal chamber`. **Remote:** none. **Next:** Step 10 — containment breach.
 
 **Committed locally. Nothing was pushed.**

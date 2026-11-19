@@ -2,7 +2,7 @@ import { DEFAULT_BINDINGS, sanitizeBindings } from '../input/bindings.js';
 
 export const SETTINGS_KEY = 'shadow-strike.settings.v1';
 export const DEFAULT_SETTINGS = Object.freeze({
-  quality: 'medium', sensitivity: 1, touchSensitivity: 1, fov: 68,
+  quality: 'medium', sensitivity: 1, touchSensitivity: 1, fov: 68, subtitleScale: 1,
   master: 0.65, music: 0.35, effects: 0.75,
   mute: false, invertY: false, reducedMotion: false, showFps: false, minimap: true, objectiveMarkers: true,
   bindings: DEFAULT_BINDINGS,
@@ -15,7 +15,7 @@ export function sanitizeSettings(value) {
     if (typeof source[key] === 'boolean') result[key] = source[key];
   }
   if (['low', 'medium', 'high'].includes(source.quality)) result.quality = source.quality;
-  for (const [key, min, max] of [['sensitivity', 0.2, 3], ['touchSensitivity', 0.2, 3], ['fov', 50, 90], ['master', 0, 1], ['music', 0, 1], ['effects', 0, 1]]) {
+  for (const [key, min, max] of [['subtitleScale', 0.8, 1.6], ['sensitivity', 0.2, 3], ['touchSensitivity', 0.2, 3], ['fov', 50, 90], ['master', 0, 1], ['music', 0, 1], ['effects', 0, 1]]) {
     if (typeof source[key] === 'number' && Number.isFinite(source[key])) result[key] = Math.min(max, Math.max(min, source[key]));
   }
   return result;

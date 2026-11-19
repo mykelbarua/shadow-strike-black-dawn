@@ -8,6 +8,7 @@ import { ECHO_STAGE, ECHO_ITEMS, chooseTunnel, inEchoGas } from './EchoTunnels.j
 import { SURVIVOR_STAGE, SURVIVOR_ITEMS, SURVIVOR_CHOICES, commitSurvivor, handoffWeapon } from './SurvivorShelter.js';
 import { MissionDecision } from '../ui/MissionDecision.js';
 import { TacticalGear, GEAR } from './TacticalGear.js';
+import { SIGNAL_STAGE, SIGNAL_ITEMS, collectFragment } from './SignalChamber.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
@@ -19,8 +20,8 @@ export class UndergroundFlow extends MissionFlow {
       { id: 'shelter-kit', type: 'kit', label: 'Collect optional tactical kit and filter mask', x: 6, y: -3, z: -151 },
       { id: 'battery-crate', type: 'battery', label: 'Replace flashlight battery', x: -5, y: -3, z: -147 },
     ];
-    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE];
-    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...this.itemsGear].map(item => ({ ...item }));
+    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE, SIGNAL_STAGE];
+    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...this.itemsGear].map(item => ({ ...item }));
     this.openingKey = event => {
       if (event.code === 'Escape' && game.state === 'cinematic') {
         event.preventDefault(); game.pause();
@@ -157,6 +158,17 @@ export class UndergroundFlow extends MissionFlow {
       return;
     }
     if (!item) return;
+    if (SIGNAL_ITEMS.some(entry => entry.id === item.id)) {
+      if (this.stage < 6) return;
+      if (item.type === 'relay-terminal' && !this.flags['vale-recording']) { g.ui.showToast('Recover the restricted VALE recording before accessing the relay.'); return; }
+      if (this.flags[item.id]) return;
+      this.flags[item.id] = true;
+      if (item.type === 'fragment') collectFragment(this.evidence, item.id);
+      else if (item.type === 'vale-recording') this.evidence.push(item.id);
+      g.saves.setMission(g.mission.id, { evidence: [...new Set([...g.saves.mission(g.mission.id).evidence, ...this.evidence])] });
+      g.ui.radio(item.type === 'fragment' ? `MEMORY / UNVERIFIED: ${item.text}` : item.type === 'vale-recording' ? 'VALE / RESEARCH RECORD: The subject answers to Vale. Whether this identity predates induction remains unresolved. Do not treat recognition as proof of origin.' : 'RELAY: Unauthorized memory archive access detected. Containment protocol armed.', 12);
+      this.pendingCheckpoint = true; return;
+    }
     if (item.type === 'kit' && !this.flags[item.id]) { this.flags[item.id] = true; this.gear.stock(); g.ui.showToast(`${g.input.bindingLabel('gear')} / GEAR opens optional equipment.`); return; }
     if (item.type === 'battery' && !this.flags[item.id]) { this.flags[item.id] = true; this.battery = 100; g.ui.showToast('Flashlight battery replaced.'); return; }
     if (item.type === 'survivors') { this.offerSurvivors(); return; }
@@ -294,6 +306,7 @@ export class UndergroundFlow extends MissionFlow {
     const g = this.game, p = g.player;
     if (!p) return;
     this.gear.update(dt);
+    if (this.stage === 5 && p.position.z < -164) { this.stage = 6; this.pendingCheckpoint = true; g.map.routeTimer = 0; }
     if (g.input.consumeAction('gear')) { this.offerGear(); return; }
     this.quietTime = p.damageCooldown > 0 ? 0 : this.quietTime + dt;
     if (this.stage === 2 && p.position.z < -32 && g.encounters.stageClear(1)) { this.stage = 3; this.pendingCheckpoint = true; g.map.routeTimer = 0; }
