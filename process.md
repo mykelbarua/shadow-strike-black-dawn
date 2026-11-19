@@ -381,6 +381,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** The projection’s change is stylized scale/color/material rather than a photoreal facial morph. Dialogue remains subtitled. Visual acceptance and physical-device timing remain outstanding.
 
-**Commit:** this step — `feat(story): add false maya revelation`. **Remote:** none. **Next:** Step 12 — Warden Kade.
+**Commit:** `a5b7d75` — `feat(story): add false maya revelation`. **Remote:** none. **Next:** Step 12 — Warden Kade.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 12 — Warden Kade ✅
+
+**Implemented/files:** `WardenKade.js` provides Tactical Duel, Signal Distortion and Armor Breakdown, phase-gated damage, marked environmental counters, sound/muzzle warnings, two harmless decoys and one drone. Flow restricts checkpoints to pre/post-fight, resets arena state, records shutdown and an incomplete memory line. Environmental counters can finish every phase without ammunition or optional gear.
+
+**Tests/result:** 78/78 Node tests; production build; 345/345 sequential phone-size browser checks passed, zero captured errors. Thirteen Kade checks cover all difficulties, arena entry, environmental victory and pre/post-fight restore; Node tests reject phase skipping.
+
+**Limitations:** Boss attacks use a bounded telegraphed line-of-sight cycle; the drone and decoys are stylized supporting visuals. Environmental counter checks reset cooldown directly to isolate progression; sustained natural combat balance and physical-device feel remain unmeasured.
+
+**Commit:** this step — `feat(boss): add warden kade tactical encounter`. **Remote:** none. **Next:** Step 13 — final relay.
 
 **Committed locally. Nothing was pushed.**

@@ -400,6 +400,29 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runKadeIntegration = async () => {
+  const results=[],check=(name,pass)=>results.push({name,pass:Boolean(pass)}),saved=game.saves.exportJSON();
+  try {
+    for(const difficulty of ['story','normal','veteran']) {
+      resetProgress();await game.startMission('underground-signal',difficulty);beginBriefing();game.flow.skipOpening();game.flow.continueOpening();
+      const f=game.flow,kade=game.level.kade;f.stage=8;f.flags['boss-unlocked']=true;f.flags['recovery-case']=true;
+      for(const unit of game.encounters.units)unit.enemy.damage(1000,game.player.position,'head');
+      game.player.position.set(0,-3,-277);game.player.damageCooldown=0;f.quietTime=4;
+      const before=f.snapshot();f.restart();f.restore(before);
+      check(`${difficulty}: pre-fight restore keeps Kade dormant`,f.stage===8 && !kade.finished && kade.health===300);
+      game.player.position.set(0,-3,-283);f.update(.1);
+      check(`${difficulty}: arena starts one boss and harmless decoys`,f.stage===9 && f.damageTargets.length===1 && kade.decoys.length===2);
+      for(let phase=0;phase<3;phase++){
+        for(let use=0;use<2;use++){kade.panelCooldown=0;f.currentItem=f.items.find(item=>item.type==='kade-panel'&&item.phase===phase);f.interact();}
+      }
+      check(`${difficulty}: environmental controls win without gear or shots`,f.flags['kade-defeated'] && kade.finished && game.weapons.shots===0 && f.stage===10);
+      const after=f.snapshot();f.restart();f.restore(after);
+      check(`${difficulty}: post-fight restore stays defeated`,kade.finished && f.flags['kade-defeated'] && f.stage===10);
+    }
+  }finally{game.saves.importJSON(saved);await game.startMission('silent-landing');beginBriefing();game.menu();}
+  check('Kade captures no errors',errors.length===0);return results;
+};
+
 window.runFalseMayaIntegration = async () => {
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   const saved = game.saves.exportJSON();

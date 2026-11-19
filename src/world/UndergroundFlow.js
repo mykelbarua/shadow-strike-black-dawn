@@ -11,6 +11,7 @@ import { TacticalGear, GEAR } from './TacticalGear.js';
 import { SIGNAL_STAGE, SIGNAL_ITEMS, collectFragment } from './SignalChamber.js';
 import { BREACH_STAGE, BREACH_ITEMS, disableNode, nodesComplete } from './ContainmentBreach.js';
 import { FALSE_MAYA_STAGE, FALSE_MAYA_ITEM, FALSE_MAYA_BEATS, recordRevelation, drawFalseMaya } from './FalseMaya.js';
+import { KADE_STAGE, KADE_ITEMS, KADE_PHASES } from './WardenKade.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
@@ -22,8 +23,8 @@ export class UndergroundFlow extends MissionFlow {
       { id: 'shelter-kit', type: 'kit', label: 'Collect optional tactical kit and filter mask', x: 6, y: -3, z: -151 },
       { id: 'battery-crate', type: 'battery', label: 'Replace flashlight battery', x: -5, y: -3, z: -147 },
     ];
-    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE, SIGNAL_STAGE, BREACH_STAGE, FALSE_MAYA_STAGE];
-    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...BREACH_ITEMS, FALSE_MAYA_ITEM, ...this.itemsGear].map(item => ({ ...item }));
+    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE, SIGNAL_STAGE, BREACH_STAGE, FALSE_MAYA_STAGE, KADE_STAGE];
+    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...BREACH_ITEMS, FALSE_MAYA_ITEM, ...KADE_ITEMS, ...this.itemsGear].map(item => ({ ...item }));
     this.openingKey = event => {
       if (event.code === 'Escape' && game.state === 'cinematic') {
         event.preventDefault(); game.pause();
@@ -49,6 +50,7 @@ export class UndergroundFlow extends MissionFlow {
     this.equipment = ['flashlight', 'bandage', 'damaged-radio']; this.battery = 100;
     if (this.gear) this.gear = new TacticalGear(this);
     for (const subject of this.game.level.subjects) subject.reset();
+    this.game.level.kade.reset();
     this.turretTimer = 2;
   }
 
@@ -168,6 +170,13 @@ export class UndergroundFlow extends MissionFlow {
       return;
     }
     if (!item) return;
+    if (item.type === 'kade-panel') {
+      if (this.stage === 9 && g.level.kade.counter(item.phase)) {
+        g.ui.showToast(`Counter successful. ${KADE_PHASES[g.level.kade.phase]} / ${g.level.kade.health} armor integrity. Controls recharge in 5s.`);
+        if (g.level.kade.finished) this.finishKade();
+      } else g.ui.showToast('Use the control matching Kade’s phase after its five-second recharge.');
+      return;
+    }
     if (item.type === 'false-maya') {
       if (nodesComplete(this.flags) && !this.flags['false-maya-complete']) this.beginSequence(FALSE_MAYA_BEATS, true);
       return;
@@ -304,7 +313,13 @@ export class UndergroundFlow extends MissionFlow {
       || Math.hypot(unit.spawn.x - this.game.player.position.x, unit.spawn.z - this.game.player.position.z) < 8;
   }
 
-  get damageTargets() { return this.stage === 7 ? this.game.level.subjects : []; }
+  finishKade() {
+    if (this.flags['kade-defeated']) return;
+    this.flags['kade-defeated'] = true; this.stage = 10; this.pendingCheckpoint = true;
+    this.game.ui.radio('KADE / SHUTDOWN: You think the first memory belongs to you… [record incomplete]. MAYA: The relay is exposed. The choice must be yours.', 12);
+  }
+
+  get damageTargets() { return this.stage === 7 ? this.game.level.subjects : this.stage === 9 ? [this.game.level.kade] : []; }
   subjectTarget(range) { return this.game.level.subjects.find(subject => subject.outcome === 'conditioned' && subject.position.distanceTo(this.game.player.position) < range && hasLineOfSight(this.game.player.eye, subject.eye, this.game.level.colliders)); }
   stunSubject(subject) { subject.outcome = 'stunned'; subject.model.rig.rotation.x = .45; }
 
@@ -332,18 +347,26 @@ export class UndergroundFlow extends MissionFlow {
       subject.reset(); subject.outcome = ['killed','stunned','released'].find(outcome => this.flags[`${subject.id}-${outcome}`]) || 'conditioned';
       if (subject.outcome === 'killed') { subject.health = 0; subject.model.rig.rotation.x = 1.45; }
     }
+    g.level.kade.reset();
+    if (this.flags['kade-defeated']) { g.level.kade.health = 0; g.level.kade.finished = true; }
     this.prepareLoadout(true); this.quietTime = 0; this.pendingCheckpoint = false;
     refreshUndergroundNavigation(g);
   }
 
   safeToSave() {
-    return this.flags['recovery-case'] && this.game.encounters.stageClear(1) && (this.stage < 3 || this.game.encounters.stageClear(3)) && (this.stage !== 7 || nodesComplete(this.flags) && this.game.encounters.stageClear(7)) && !insideTractionHazard(this.game.player.position, this.flags['traction-breaker']) && super.safeToSave();
+    return this.flags['recovery-case'] && this.game.encounters.stageClear(1) && (this.stage < 3 || this.game.encounters.stageClear(3)) && (this.stage !== 7 || nodesComplete(this.flags) && this.game.encounters.stageClear(7)) && this.stage !== 9 && !insideTractionHazard(this.game.player.position, this.flags['traction-breaker']) && super.safeToSave();
   }
 
   update(dt) {
     const g = this.game, p = g.player;
     if (!p) return;
     this.gear.update(dt);
+    if (this.stage === 8 && this.flags['boss-unlocked'] && p.position.z < -279) {
+      this.stage = 9;
+      g.ui.radio('KADE: Your choices are a useful fiction. VALE: Then I will make another. Use marked arena controls; muzzle and sound identify the real Kade.', 9);
+    }
+    g.level.kade.update(dt, this);
+    if (g.level.kade.finished && !this.flags['kade-defeated']) this.finishKade();
     for (const subject of g.level.subjects) subject.update(dt, this);
     this.turretTimer -= dt;
     if (this.stage === 7 && this.turretTimer <= 0 && !(this.gear.active.emp > 0)) {
