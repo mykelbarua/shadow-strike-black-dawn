@@ -15,7 +15,15 @@ export const MISSIONS = Object.freeze([
     description: 'Search the abandoned district for Maya’s contact and uncover why the evacuation was staged.',
     duration: '15–25 min target', recommended: 'Kestrel AR-4 + Vesper P-9', evidenceTotal: 3,
     briefing: 'Beyond the coastal defenses lies Aster Ward, now called the Broken District. The official evacuation blamed industrial contamination. Find Maya Rook’s dead drop and uncover what the Dominion Front is hiding.',
+    recap: 'Previously in Shadow Strike: Arin Vale infiltrated the Vardonan coast after intelligence officer Maya Rook disappeared while tracing the stolen Helios Core. Dominion Front controls the city and ordered Aster Ward evacuated to conceal its experiments. This recap is optional.',
     objective: 'Enter the evacuation checkpoint', exit: { x: 0, y: 0, z: -75 },
     map: { areas: [{ name: 'Evacuation gate', x: 0, z: 65 }, { name: 'Residences / roof stairs', x: -16, z: 35 }, { name: 'Market / east roof', x: 0, z: -5 }, { name: 'T: utility ramp below street', x: 21.5, z: -25 }, { name: 'Command post', x: 0, z: -58 }], routes: [[{ x: 0, z: 65 }, { x: 0, z: 45 }, { x: -13, z: 35 }, { x: -13, z: 20 }, { x: 0, z: 10 }, { x: 18, z: -15 }, { x: 18, z: -38 }, { x: 0, z: -50 }, { x: 0, z: -75 }]] } },
+  { id: 'underground-signal', number: 3, title: 'The Underground Signal', location: 'Metro Line C-9 / Platform Zero',
+    description: 'Explore the Metro C-9 entrance as Vale follows Maya’s encrypted transmission toward Orpheus.',
+    duration: 'Entrance preview', recommended: 'Kestrel AR-4 + Vesper P-9', evidenceTotal: 0,
+    briefing: 'The Line C-9 transmission carries Maya Rook’s encryption signature. Follow it from the Metro entrance toward Orpheus. This entrance preview ends at the service access gate.',
+    recap: 'Previously in Shadow Strike: Vardona was evacuated under suspicious circumstances. The Dominion Front occupied the abandoned city and took the experimental Helios Core. Maya Rook disappeared investigating it. Her encrypted transmission points Vale to Line C-9 and the Orpheus Facility, but the signal could be a recording or a trap.',
+    objective: 'Enter Metro Line C-9', exit: { x: 0, y: 0, z: -26 },
+    map: { areas: [{ name: 'C-9 stairs', x: 0, z: 24 }, { name: 'Platform Zero', x: 0, z: 2 }, { name: 'Train derailment', x: -6, z: -8 }, { name: 'Service access', x: 0, z: -26 }], routes: [[{ x: 0, z: 24 }, { x: 0, z: 8 }, { x: -6, z: -8 }, { x: 0, z: -26 }]] } },
 ]);
 export const missionById = id => MISSIONS.find(mission => mission.id === id);

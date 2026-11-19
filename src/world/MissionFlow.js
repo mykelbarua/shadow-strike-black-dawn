@@ -57,6 +57,10 @@ export class MissionFlow {
     return { ...this.stages[Math.min(this.stage, 6)], label: this.stages[Math.min(this.stage, 6)].objective };
   }
   get objective() { return this.target.label; }
+  get exitReady() {
+    const { encounters } = this.game;
+    return this.stages.length ? this.stage >= 6 : encounters.killCount === encounters.rosterSize;
+  }
   advance() {
     if (this.stage >= 6) return;
     this.flags[`stage-${this.stage}`] = true; this.stage++; this.game.mission.stage = this.stage;

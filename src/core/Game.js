@@ -108,17 +108,18 @@ export class Game {
     this.enemies = [];
     this.view.applyAtmosphere(this.level.atmosphere || {});
     this.weapons = new WeaponManager(this);
-    this.flow = new MissionFlow(this); this.mission.setFlow(this.flow);
+    this.flow = this.level.createFlow?.(this) ?? new MissionFlow(this);
+    this.mission.setFlow(this.flow);
   }
   async startMission(id, difficulty = 'normal') {
     if (!(await this.mission.load(id, difficulty))) return;
-    this.start();
+    this.resetMission();
     const data = this.mission.definition;
     const recap = this.mission.hasRecap;
-    const copy = recap ? `${data.briefing} Previously in Shadow Strike: Arin Vale infiltrated the Vardonan coast after intelligence officer Maya Rook disappeared while tracing the stolen Helios Core. Dominion Front controls the city and ordered Aster Ward evacuated to conceal its experiments. This recap is optional.` : data.briefing;
+    const copy = recap ? `${data.briefing} ${data.recap}` : data.briefing;
     this.state = 'briefing'; this.input.active = false; this.input.reset(); this.input.unlock(); this.audio.setPaused(true);
     this.ui.setScreen('briefing', { title: data.title, kicker: recap ? 'PREVIOUSLY / SHADOW STRIKE' : 'FIELD BRIEFING', copy, hasRecap: recap });
-    this.mission.beginBriefing(() => this.resume());
+    this.mission.beginBriefing(() => this.enterMission());
   }
   showMissions() {
     this.mission.cancel(); this.state = 'missions'; this.input.active = false; this.input.unlock(); this.audio.setPaused(true);
@@ -131,13 +132,19 @@ export class Game {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   start() {
-    if (!this.level) { this.startMission(this.mission.id, this.difficulty); return; }
+    if (!this.level) return this.startMission(this.mission.id, this.difficulty);
+    this.resetMission();
+    this.enterMission();
+  }
+  resetMission() {
     this.player.reset(); this.camera.reset(); this.weapons.reset(); this.effects.reset();
     this.encounters.resetAll(); this.level.exitMarker.visible = false;
     this.flow?.restart();
     this.elapsed = 0; this.stepTimer = 0;
     const tuning = DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal;
     for (const weapon of this.weapons.states) weapon.reserve = Math.round(weapon.definition.reserve * tuning.reserveScale);
+  }
+  enterMission() {
     this.resume();
     if (this.mission.id === 'silent-landing') this.ui.showToast('Neutralize the guard detail, then extract at the north gate. Use cover.', 5);
   }
@@ -250,10 +257,9 @@ export class Game {
         this.audio.step(this.player.sprinting); this.stepTimer = this.player.sprinting ? 0.29 : this.player.crouched ? 0.6 : 0.43;
         if (this.player.sprinting) for (const enemy of this.enemies) enemy.hear(this.player.position, 7);
       }
-      const cleared = this.flow?.stages.length ? this.flow.stage >= 6 : this.encounters.killCount === this.encounters.rosterSize;
-      this.level.exitMarker.visible = cleared;
-      this.mission.update(dt);
+      this.level.exitMarker.visible = this.flow.exitReady;
       if (this.player.health <= 0) this.finish(false);
+      else this.mission.update(dt);
       if (!document.hidden && this.fps < 30) this.lowFpsTime += rawDt; else this.lowFpsTime = 0;
       if (this.lowFpsTime > 10 && !this.suggested && this.settings.value.quality !== 'low') {
         this.suggested = true; this.ui.showToast('Performance is low. Try the Low graphics preset in Settings.', 8);

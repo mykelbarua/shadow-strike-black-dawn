@@ -1,6 +1,6 @@
 export const SAVE_KEY = 'shadow-strike.progress.v1';
-export const SAVE_VERSION = 1;
-export const MISSION_IDS = Object.freeze(['silent-landing', 'broken-district']);
+export const SAVE_VERSION = 2;
+export const MISSION_IDS = Object.freeze(['silent-landing', 'broken-district', 'underground-signal']);
 const BACKUP_KEY = `${SAVE_KEY}.backup`;
 const MAX_ITEMS = 256;
 const MAX_ID = 128;
@@ -13,7 +13,7 @@ const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 
 function missionDefault() {
   return { completed: false, bestTime: null, difficulty: 'normal', loadout: ['kestrel', 'vesper'],
-    unlocks: ['kestrel', 'vesper'], evidence: [], checkpoint: null };
+    unlocks: ['kestrel', 'vesper'], evidence: [], choices: {}, optional: {}, score: 0, checkpoint: null };
 }
 function defaults() {
   return { version: SAVE_VERSION, missions: Object.fromEntries(MISSION_IDS.map(id => [id, missionDefault()])) };
@@ -50,8 +50,8 @@ const position = (value, path) => number(value, path, -100000, 100000);
 
 function checkpoint(value, missionId, path = 'checkpoint') {
   if (value === null) return null;
-  keys(value, ['version', 'missionId', 'stage', 'elapsed', 'player', 'weapons', 'enemies', 'flags', 'evidence', 'pickups', 'alarm'], path);
-  if (value.version !== SAVE_VERSION) fail(`${path}.version`, 'expected version 1');
+  keys(value, ['version', 'missionId', 'stage', 'elapsed', 'player', 'weapons', 'enemies', 'flags', 'evidence', 'pickups', 'alarm', 'equipment', 'battery'], path);
+  if (![1, SAVE_VERSION].includes(value.version)) fail(`${path}.version`, 'invalid checkpoint version');
   if (value.missionId !== missionId) fail(`${path}.missionId`, `expected ${missionId}`);
   keys(value.player, ['x', 'y', 'z', 'health', 'armor', 'stamina'], `${path}.player`);
   const player = {};
@@ -70,25 +70,32 @@ function checkpoint(value, missionId, path = 'checkpoint') {
   });
   if (!object(value.flags) || Object.keys(value.flags).length > MAX_ITEMS) fail(`${path}.flags`, 'expected an object with at most 256 flags');
   const flags = Object.fromEntries(Object.entries(value.flags).map(([key, flag]) => [identifier(key, `${path}.flags key`), boolean(flag, `${path}.flags.${key}`)]));
-  return { version: SAVE_VERSION, missionId, stage: number(value.stage, `${path}.stage`, 0, 7, true),
+  const maxStage = missionId === 'underground-signal' ? 17 : 7;
+  return { version: SAVE_VERSION, missionId, stage: number(value.stage, `${path}.stage`, 0, maxStage, true),
     elapsed: time(value.elapsed, `${path}.elapsed`), player, weapons, enemies, flags,
-    evidence: ids(value.evidence, `${path}.evidence`), pickups: ids(value.pickups, `${path}.pickups`), alarm: boolean(value.alarm, `${path}.alarm`) };
+    evidence: ids(value.evidence, `${path}.evidence`), pickups: ids(value.pickups, `${path}.pickups`), alarm: boolean(value.alarm, `${path}.alarm`),
+    equipment: ids(own(value, 'equipment') ? value.equipment : [], `${path}.equipment`),
+    battery: number(own(value, 'battery') ? value.battery : 100, `${path}.battery`, 0, 100) };
 }
 
-const MISSION_FIELDS = ['completed', 'bestTime', 'difficulty', 'loadout', 'unlocks', 'evidence', 'checkpoint'];
+const MISSION_FIELDS = ['completed', 'bestTime', 'difficulty', 'loadout', 'unlocks', 'evidence', 'choices', 'optional', 'score', 'checkpoint'];
 function missionField(key, value, id, path) {
   switch (key) {
     case 'completed': return boolean(value, path);
     case 'bestTime': return value === null ? null : time(value, path);
     case 'difficulty': return identifier(value, path);
     case 'loadout': case 'unlocks': case 'evidence': return ids(value, path);
+    case 'choices': case 'optional':
+      if (!object(value) || Object.keys(value).length > MAX_ITEMS) fail(path, 'expected a bounded object');
+      return Object.fromEntries(Object.entries(value).map(([choice, selected]) => [identifier(choice, `${path}.${choice}`), boolean(selected, `${path}.${choice}`)]));
+    case 'score': return number(value, path, 0, Number.MAX_SAFE_INTEGER);
     case 'checkpoint': return checkpoint(value, id, path);
   }
 }
 function progress(value) {
   keys(value, ['version', 'missions'], 'progress');
   const legacy = !own(value, 'version') || value.version === 0;
-  if (!legacy && value.version !== SAVE_VERSION) fail('progress.version', `unsupported version ${String(value.version)}`);
+  if (!legacy && ![1, SAVE_VERSION].includes(value.version)) fail('progress.version', `unsupported version ${String(value.version)}`);
   if (!object(value.missions)) fail('progress.missions', 'expected an object');
   const result = defaults();
   for (const [id, saved] of Object.entries(value.missions)) {
@@ -98,10 +105,16 @@ function progress(value) {
       continue;
     }
     const path = `progress.missions.${id}`;
-    keys(saved, MISSION_FIELDS, path);
+    const allowed = value.version === 1
+      ? MISSION_FIELDS.filter(field => !['choices', 'optional', 'score'].includes(field))
+      : MISSION_FIELDS;
+    keys(saved, allowed, path);
     for (const key of MISSION_FIELDS) {
-      if (own(saved, key)) result.missions[id][key] = missionField(key, saved[key], id, `${path}.${key}`);
-      else if (!legacy) fail(`${path}.${key}`, 'missing required field');
+      if (own(saved, key)) {
+        result.missions[id][key] = missionField(key, saved[key], id, `${path}.${key}`);
+      } else if (!legacy && (value.version === SAVE_VERSION || !['choices', 'optional', 'score'].includes(key))) {
+        fail(`${path}.${key}`, 'missing required field');
+      }
     }
   }
   return result;
@@ -127,17 +140,19 @@ export class SaveManager {
       if (typeof raw !== 'string' || new TextEncoder().encode(raw).length > MAX_IMPORT_BYTES) fail('progress', 'save exceeds 1 MB');
       const parsed = JSON.parse(raw);
       this.value = progress(parsed);
-      if (parsed.version !== SAVE_VERSION) this.persist();
+      if (parsed.version === SAVE_VERSION) return;
     } catch {
       this.value = defaults();
-      try { this.storage.setItem(BACKUP_KEY, raw); }
-      catch { this.storageAvailable = false; }
-      this.persist();
     }
+    // Back up the exact original before replacing migrated or corrupt saves.
+    // A failed write must not discard validated progress or overwrite its source.
+    try { this.storage.setItem(BACKUP_KEY, raw); }
+    catch { this.storageAvailable = false; return; }
+    this.persist();
   }
 
   persist() {
-    if (!this.storage) { this.storageAvailable = false; return; }
+    if (!this.storage || !this.storageAvailable) { this.storageAvailable = false; return; }
     try { this.storage.setItem(SAVE_KEY, JSON.stringify(this.value)); }
     catch { this.storageAvailable = false; }
   }

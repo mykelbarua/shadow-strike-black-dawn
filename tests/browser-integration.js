@@ -2,6 +2,7 @@ import '../src/style.css';
 import '../src/mobile.css';
 import '../src/ui/mission.css';
 import { Game } from '../src/core/Game.js';
+import { SAVE_VERSION } from '../src/core/SaveManager.js';
 
 const errors = [];
 window.addEventListener('error', event => errors.push(event.message));
@@ -279,7 +280,7 @@ window.runRegressionIntegration = async () => {
   // runner; here an in-place legacy shape migrates through the SaveManager.
   localStorage.setItem('shadow-strike.progress.v1', JSON.stringify({ missions: { 'silent-landing': { completed: true } } }));
   const migrated = new (Object.getPrototypeOf(game.saves).constructor)();
-  check('legacy v0 save migrates with version bump', migrated.value.version === 1 && migrated.value.missions['silent-landing'].completed === true && migrated.value.missions['broken-district'].completed === false);
+  check('legacy v0 save migrates with version bump', migrated.value.version === SAVE_VERSION && migrated.value.missions['silent-landing'].completed === true && migrated.value.missions['broken-district'].completed === false);
   localStorage.removeItem('shadow-strike.progress.v1');
   localStorage.setItem('shadow-strike.progress.v1', '{corrupted!!');
   const recovered = new (Object.getPrototypeOf(game.saves).constructor)();
@@ -403,7 +404,17 @@ window.runMissionIntegration = async () => {
   resetProgress();
   const saved = game.saves.exportJSON();
   game.showMissions(); window.advanceFrames(1);
-  check('two missions available without completion', game.selection.element.querySelectorAll('[data-start-mission]').length === 2);
+  check('three missions available without completion', game.selection.element.querySelectorAll('[data-start-mission]').length === 3);
+  const earlierProgress = JSON.stringify([game.saves.mission('silent-landing'), game.saves.mission('broken-district')]);
+  await game.startMission('underground-signal', 'story');
+  check('fresh Level 3 offers its own recap before enabling input', game.state === 'briefing' && !game.input.active && game.ui.root.textContent.includes('Orpheus Facility') && !game.ui.root.querySelector('[data-action="skip-recap"]').hidden);
+  game.ui.root.querySelector('[data-action="skip-recap"]').click(); window.advanceFrames(1);
+  check('Level 3 starts independently in the C-9 entrance', game.state === 'playing' && game.mission.id === 'underground-signal' && game.level.constructor.name === 'UndergroundSignal');
+  check('starting Level 3 preserves both earlier mission records', JSON.stringify([game.saves.mission('silent-landing'), game.saves.mission('broken-district')]) === earlierProgress);
+  const entrance = game.level.group;
+  game.player.position.set(game.level.exit.x, game.level.exit.y, game.level.exit.z);
+  game.input.pressAction('interact'); window.advanceFrames(1);
+  check('ending the preview unloads its scene without awarding mission completion', game.state === 'missions' && entrance.parent === null && !game.saves.mission('underground-signal').completed);
   const firstCompleted = game.saves.value.missions['silent-landing'].completed;
   await game.startMission('broken-district', 'story');
   check('fresh Level 2 shows the skippable recap', game.state === 'briefing' && !game.ui.root.querySelector('[data-action="skip-recap"]').hidden && game.ui.root.querySelector('[data-briefing-kicker]').textContent.includes('PREVIOUSLY'));

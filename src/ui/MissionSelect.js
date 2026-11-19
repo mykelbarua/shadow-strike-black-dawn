@@ -9,7 +9,7 @@ export class MissionSelect {
     this.saves = saves;
     this.element = document.createElement('section');
     this.element.className = 'mission-select screen'; this.element.dataset.screen = 'missions'; this.element.hidden = true;
-    this.element.innerHTML = `<header><div class="eyebrow">OPERATIONS / VARDONA</div><h2>SELECT MISSION</h2><p>Both operations are available. Start anywhere; your progress stays independent.</p></header><div class="mission-cards"></div><footer><button data-back>Back to main menu</button><button data-export>Export progress</button><label class="import-progress">Import progress<input type="file" accept="application/json,.json" aria-label="Import progress"></label><span role="status" class="save-notice"></span></footer>`;
+    this.element.innerHTML = `<header><div class="eyebrow">OPERATIONS / VARDONA</div><h2>SELECT MISSION</h2><p>Choose any available operation. Progress is saved for each mission.</p></header><div class="mission-cards"></div><footer><button data-back>Back to main menu</button><button data-export>Export progress</button><label class="import-progress">Import progress<input type="file" accept="application/json,.json" aria-label="Import progress"></label><span role="status" class="save-notice"></span></footer>`;
     root.append(this.element);
     this.element.querySelector('[data-back]').addEventListener('click', onBack);
     this.element.querySelector('[data-export]').addEventListener('click', onExport);

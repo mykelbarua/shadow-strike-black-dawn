@@ -229,3 +229,28 @@ Commit: `a61afb5` — `feat(ai): topple eliminated enemies and fix(ui): repositi
 **Verification:** live probe — a stationary guard shot 12 times fell and settled (rotation 1.45, legs 0.35, y −0.04, corpse visible); screenshot confirms the fallen body readable in the road; new Node fall-pose test plus a browser check in the desktop suite; full chained regression re-run clean.
 
 **Committed locally. Nothing was pushed.**
+
+---
+
+# Level 3 — The Underground Signal
+
+## Level 3 Step 0 — Baseline inspection and execution ✅
+
+**Branch:** `feat/underground-signal-local` (local only). **HEAD:** `e3d77bb` (v0.3.0 lockfile version sync). No Level 3 source edits yet.
+
+- Parent repo contains unrelated changes: modified `Boipoka-Store`, untracked `Test_vyceai/`, `health_check_providers.py`, `probes.py`, `probes2.py`, `verify_providers_connectivity.py`; excluded from commits. Approval-harness plan file at `.zcode/plans/` has staged and unstaged edits and is excluded.
+- Ran `npm test`: **48/48 passed**. `npm run build`: succeeded.
+- Root page and production preview both return HTTP 200. Production JS/CSS/Three.js/BrokenDistrict chunks all return HTTP 200 from relative `/assets` paths.
+- Played Silent Landing via mission selection and briefing: reached `playing`, health 100 at entry, six guards, 0 browser errors/warnings.
+- Played Broken District from direct selection with recap skipped: reached `playing`, health 100 at entry, 30-unit authored roster, one near unit active at entry, 0 errors/warnings. An idle smoke test later reached defeat while the simulation continued; this was not a loading freeze.
+- The only prior test page confusion is resolved: playable game is the root URL (`http://127.0.0.1:5190/` during local validation); `tests/browser.html` is a visibly labeled deterministic test harness and is not playable on its own.
+- No Level 3 files changed, no commits, no remote operations during this Step 0.
+
+**Baseline healthy; proceeding to Level 3 Step 1. Nothing was pushed.**
+
+## Level 3 Step 1 — Register independent mission access
+
+- Registered The Underground Signal as a selectable C-9 entrance preview, with a dedicated loader, skippable recap on fresh progress, and an exit that does not award campaign completion.
+- Migrated progress to schema v2 under the existing storage key. Earlier mission records, checkpoints, ammunition, evidence, unlocks, and settings are retained. Migration backs up the original bytes before writing and validates old checkpoints through the same codec.
+- Verified `npm test` (54 passing), production build, 15 mission browser checks, and the production preview’s mission selection, recap skip, clean entry, and HTTP 200 for the new chunk. No captured errors or warnings in the production entry check.
+- This is the entrance only. The train opening and post-crash gameplay are separate steps.

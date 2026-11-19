@@ -1,6 +1,12 @@
 import { missionById } from '../data/missions.js';
 import { Level } from './Level.js';
 
+export const MISSION_LOADERS = Object.freeze({
+  'silent-landing': async () => Level,
+  'broken-district': async () => (await import('./BrokenDistrict.js')).BrokenDistrict,
+  'underground-signal': async () => (await import('./UndergroundSignal.js')).UndergroundSignal
+});
+
 export class MissionManager {
   constructor(game, saves) { this.game = game; this.saves = saves; this.token = 0; this.id = 'silent-landing'; }
   get definition() { return missionById(this.id); }
@@ -14,16 +20,16 @@ export class MissionManager {
     if (token !== this.token) return false;
     try {
       game.unloadMission();
-      const module = id === 'silent-landing' ? { Level } : await import('./BrokenDistrict.js');
+      const Constructor = await MISSION_LOADERS[id]();
       if (token !== this.token) return false;
-      const Constructor = module.Level || module.BrokenDistrict;
       game.level = new Constructor(game.view.scene);
       this.id = id; game.difficulty = difficulty;
       game.installMission();
       this.saves.setMission(id, { difficulty });
       return true;
     } catch (error) {
-      game.unloadMission(); game.showMissions();
+      if (token !== this.token) return false;
+      game.showMissions();
       game.ui.showToast(`Mission could not load: ${error.message}`, 8);
       return false;
     }
@@ -37,9 +43,18 @@ export class MissionManager {
   get target() { return this.flow?.target || this.definition.exit; }
   get objective() { return this.flow?.objective || this.definition.objective; }
   get briefing() { return this.definition.briefing; }
-  get hasRecap() { return this.id === 'broken-district' && !this.saves.value.missions['silent-landing'].completed; }
+  get hasRecap() {
+    const progress = this.saves.value.missions;
+    if (this.id === 'underground-signal') return !progress['broken-district'].completed;
+    return this.id === 'broken-district' && !progress['silent-landing'].completed;
+  }
   beginBriefing(callback) { this.beginCallback = callback; }
-  finishBriefing() { this.beginCallback?.(); this.beginCallback = null; }
+  finishBriefing() {
+    if (this.game.state !== 'briefing') return;
+    const callback = this.beginCallback;
+    this.beginCallback = null;
+    callback?.();
+  }
   update(dt) { this.flow?.update(dt); }
   dispose() { this.flow?.dispose(); this.flow = null; }
   restoreCheckpoint() { if (!this.flow) return false; const snapshot = this.saves.value.missions[this.id].checkpoint; if (!snapshot) return false; this.flow.restore(snapshot); return true; }

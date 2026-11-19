@@ -172,7 +172,7 @@ export class UIManager {
     }
     r.reticle.classList.toggle('aiming', data.aiming);
     r.reloadTrack.hidden = data.reloadProgress < 0; r.reloadBar.style.width = `${Math.max(0, data.reloadProgress) * 100}%`;
-    text('remaining', data.kills === data.total ? 'Reach the north gate to extract' : `${data.total - data.kills} guards remaining`);
+    text('remaining', data.missionTitle === 'The Underground Signal' ? 'Metro Line C-9' : data.kills === data.total ? 'Reach the north gate to extract' : `${data.total - data.kills} guards remaining`);
     text('objective', data.objective || (data.kills === data.total ? 'Secure the north gate' : 'Break the Dominion cordon'));
     text('compass', `${String(Math.round(data.compass)).padStart(3, '0')}°`);
     text('alertLabel', data.alert > 0.95 ? 'CONTACT / ENGAGED' : data.alert > 0.05 ? 'DETECTION RISING' : 'UNDETECTED');
