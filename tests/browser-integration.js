@@ -400,6 +400,36 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runSurvivorsIntegration = async () => {
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON();
+  try {
+    for (const choice of ['survivors-surface', 'survivors-continue', 'survivors-handoff']) {
+      resetProgress(); await game.startMission('underground-signal'); beginBriefing(); game.flow.skipOpening(); game.flow.continueOpening();
+      const f = game.flow; f.stage = 5; f.flags['recovery-case'] = true; f.prepareLoadout(true);
+      game.player.position.set(0, -3, -149); game.player.damageCooldown = 0; f.quietTime = 4;
+      for (const unit of game.encounters.units) unit.enemy.damage(1000, game.player.position, 'head');
+      f.offerSurvivors();
+      check(`${choice}: safe dialogue locks gameplay`, game.state === 'decision' && !game.input.active && f.decision.options.length === 3);
+      f.decision.element.querySelector('[data-cancel]').click();
+      check(`${choice}: cancellation commits nothing`, game.state === 'playing' && !Object.keys(game.saves.mission('underground-signal').choices).length);
+      f.offerSurvivors();
+      const button = () => f.decision.element.querySelector(`[data-choice="${choice}"]`);
+      button().click(); check(`${choice}: first selection requires confirmation`, !game.saves.mission('underground-signal').choices[choice]); button().click();
+      if (choice === 'survivors-handoff') {
+        f.decision.element.querySelector('[data-choice="kestrel"]').click(); f.decision.element.querySelector('[data-choice="kestrel"]').click();
+      }
+      const record = game.saves.mission('underground-signal');
+      check(`${choice}: outcome persists immediately`, record.choices[choice]);
+      const cp = f.snapshot(); f.restart(); f.restore(cp);
+      check(`${choice}: checkpoint replay retains outcome and usable combat equipment`, f.flags[choice] && game.weapons.equipped.some(index => game.weapons.states[index].definition.id === 'vesper') && (choice !== 'survivors-handoff' || !game.weapons.equipped.some(index => game.weapons.states[index].definition.id === 'kestrel')));
+      const carried = [...game.weapons.equipped]; f.commitSurvivors('survivors-handoff', 'vesper');
+      check(`${choice}: repeated choice cannot remove more equipment`, carried.join() === game.weapons.equipped.join());
+    }
+  } finally { game.saves.importJSON(saved); await game.startMission('silent-landing'); beginBriefing(); game.menu(); }
+  check('survivors capture no errors', errors.length === 0); return results;
+};
+
 window.runEchoIntegration = async () => {
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   const saved = game.saves.exportJSON();

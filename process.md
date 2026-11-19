@@ -321,6 +321,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** Branch lengths and the 25–35 minute mission duration remain design targets, not measured playtime. Interference is subtitle/audio narrative rather than obscuring the navigation or flashing the screen. Visual/physical-device acceptance remains outstanding.
 
-**Commit:** this step — `feat(level-3): implement echo tunnels and route choice`. **Remote:** none. **Next:** Step 7 — survivors.
+**Commit:** `7230b2e` — `feat(level-3): implement echo tunnels and route choice`. **Remote:** none. **Next:** Step 7 — survivors.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 7 — The Survivors ✅
+
+**Implemented/files:** `SurvivorShelter.js` adds Voss, Tomas and Nia, shelter geometry, stable choices and guarded primary handoff. `MissionDecision.js` supplies cancelable two-step confirmation. Flow saves confirmed surface/continue/handoff choices immediately outside checkpoints, preserves the pistol/blade, removes the selected primary once, restores outcomes and changes later dialogue. Surface survivors leave the shelter.
+
+**Tests/result:** 70/70 Node tests, production build and 292/292 sequential phone-size browser checks passed, including 19 survivor checks for all three branches, cancellation, confirmation, immediate save, checkpoint replay and repeated handoff. Zero captured JavaScript errors.
+
+**Limitations:** Surface escape is represented by route instructions, saved outcome and departure; no escort mission. Characters are procedural. Physical-device and visual acceptance remain unverified.
+
+**Commit:** this step — `feat(story): add level-3 survivors and branching choice`. **Remote:** none. **Next:** Step 8 — gear and hazards.
 
 **Committed locally. Nothing was pushed.**

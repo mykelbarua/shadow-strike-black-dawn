@@ -5,6 +5,7 @@ import { CharacterModel } from '../rendering/CharacterModel.js';
 import { buildPlatform, syncPlatform, PLATFORM_ROSTER } from './PlatformZero.js';
 import { buildMapBoards } from './UndergroundNavigation.js';
 import { buildEcho, ECHO_ROSTER, gasActive } from './EchoTunnels.js';
+import { buildShelter } from './SurvivorShelter.js';
 
 const SHOTS = {
   street: { position: [7, 7, 34], target: [0, 5, 24], move: [-1.4, 0, -1.6] },
@@ -41,6 +42,7 @@ export class UndergroundSignal extends Level {
     buildPlatform(this);
     buildMapBoards(this);
     buildEcho(this);
+    buildShelter(this);
     this.enemySpawns.push(...PLATFORM_ROSTER, ...ECHO_ROSTER);
     this.buildWeather();
     this.rain.position.set(0, 4, 28);
@@ -211,6 +213,7 @@ export class UndergroundSignal extends Level {
     this.securityShutter.position.y = flags['security-event'] ? 4 : 1.3;
     this.securityLamp.material = flags['security-event'] ? this.lamp : this.cyan;
     syncPlatform(this, flags);
+    for (const model of this.survivors) model.group.visible = !flags['survivors-surface'];
   }
 
   update(dt, time, quality) {
@@ -219,5 +222,5 @@ export class UndergroundSignal extends Level {
     else this.hazardStrip.visible = true;
   }
 
-  dispose() { this.soldier?.dispose(); super.dispose(); }
+  dispose() { this.soldier?.dispose(); for (const model of this.survivors || []) model.dispose(); super.dispose(); }
 }

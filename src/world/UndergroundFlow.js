@@ -5,13 +5,16 @@ import { hasLineOfSight, overlaps } from './Collision.js';
 import { PLATFORM_STAGE, PLATFORM_ITEMS } from './PlatformZero.js';
 import { undergroundFloor, discoverAreas, refreshUndergroundNavigation } from './UndergroundNavigation.js';
 import { ECHO_STAGE, ECHO_ITEMS, chooseTunnel, inEchoGas } from './EchoTunnels.js';
+import { SURVIVOR_STAGE, SURVIVOR_ITEMS, SURVIVOR_CHOICES, commitSurvivor, handoffWeapon } from './SurvivorShelter.js';
+import { MissionDecision } from '../ui/MissionDecision.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
     super(game);
     this.cues = [];
-    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE];
-    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS].map(item => ({ ...item }));
+    this.decision = new MissionDecision(game);
+    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE];
+    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS].map(item => ({ ...item }));
     this.openingKey = event => {
       if (event.code === 'Escape' && game.state === 'cinematic') {
         event.preventDefault(); game.pause();
@@ -41,7 +44,9 @@ export class UndergroundFlow extends MissionFlow {
     const g = this.game, ids = crashLoadout(this.flags['recovery-case']);
     if (this.flags['maintenance-cache']) ids.splice(1, 0, 'hornet');
     g.weapons.suppressedIds = new Set(this.flags['maintenance-cache'] ? ['hornet'] : []);
-    g.weapons.equipped = ids.map(id => g.weapons.states.findIndex(state => state.definition.id === id));
+    const choices = g.saves.mission(g.mission.id).choices;
+    const given = Object.keys(choices).find(id => id.startsWith('given-') && choices[id]);
+    g.weapons.equipped = ids.filter(id => given !== `given-${id}`).map(id => g.weapons.states.findIndex(state => state.definition.id === id));
     g.weapons.slot = 0;
     g.player.model.setWeapon(g.weapons.current.definition.kind);
     if (!restoring) {
@@ -122,7 +127,7 @@ export class UndergroundFlow extends MissionFlow {
   }
 
   dispose() {
-    this.sequence?.cancel(); this.stopCues();
+    this.sequence?.cancel(); this.stopCues(); this.decision?.dispose();
     window.removeEventListener('keydown', this.openingKey);
     super.dispose();
   }
@@ -145,6 +150,8 @@ export class UndergroundFlow extends MissionFlow {
       return;
     }
     if (!item) return;
+    if (item.type === 'survivors') { this.offerSurvivors(); return; }
+    if (item.type === 'shelter-exit') { g.ui.radio(this.flags['survivors-surface'] ? 'VOSS: Surface route is clear. We remember what you did. VALE: Keep moving. I am going to Orpheus.' : this.flags['survivors-handoff'] ? 'NIA: We can defend the shelter now. VALE: Stay behind the bulkhead. I will shut down the signal.' : 'TOMAS: Then find the source. Make sure the next decision is ours.', 10); return; }
     if (PLATFORM_ITEMS.some(entry => entry.id === item.id) && this.stage < 3) return;
     if (ECHO_ITEMS.some(entry => entry.id === item.id) && this.stage < 4) return;
     if (item.type === 'route') {
@@ -160,7 +167,7 @@ export class UndergroundFlow extends MissionFlow {
       const smg = g.weapons.states.find(state => state.definition.id === 'hornet'); smg.ammo = 32; smg.reserve = 64;
       this.prepareLoadout(true); g.ui.showToast('Suppressed Hornet recovered. Reduced report and seven-metre hearing radius.');
     }
-    if (item.type === 'junction') { this.flags['echo-complete'] = true; this.pendingCheckpoint = true; g.ui.radio('VALE: Shelter lights. Someone survived down here.', 7); }
+    if (item.type === 'junction') { this.stage = 5; this.flags['echo-complete'] = true; this.pendingCheckpoint = true; g.ui.radio('VALE: Shelter lights. Someone survived down here.', 7); }
     if (item.type === 'camera') { this.tagTime = 8; g.ui.showToast('Transfer cameras disabled. Local patrol tags available for eight seconds.'); }
     if (item.type === 'lights') g.ui.showToast('Emergency lighting selected. Patrol visibility reduced.');
     if (item.type === 'recording') {
@@ -189,6 +196,40 @@ export class UndergroundFlow extends MissionFlow {
     }
     g.level.syncSurvival(this.flags);
     refreshUndergroundNavigation(g);
+  }
+
+  offerSurvivors() {
+    const g = this.game;
+    if (this.stage < 5 || g.player.position.z > -143 || g.enemies.some(enemy => enemy.health > 0 && enemy.alerted && enemy.position.distanceTo(g.player.position) < 18)) {
+      g.ui.showToast('Speak from the safe shelter after breaking contact.'); return;
+    }
+    const committed = SURVIVOR_CHOICES.find(id => g.saves.mission(g.mission.id).choices[id]);
+    if (committed) { g.ui.radio('VOSS: We remember your decision. The Orpheus access is to the south.', 7); return; }
+    const options = [
+      { id: 'survivors-surface', label: 'Mark the surface escape for the survivors', confirm: 'Voss will lead Tomas and Nia toward the surface using your route marks.' },
+      { id: 'survivors-continue', label: 'Continue toward Orpheus; survivors hold shelter', confirm: 'The group will hold the shelter while Vale follows the source.' },
+      { id: 'survivors-handoff', label: 'Give a primary weapon to defend the shelter', confirm: 'Choose a carried primary next. Your pistol and blade remain available.' },
+    ];
+    this.decision.open('THE SURVIVORS', 'Voss is a former transit medic. Tomas remembers signing consent forms twice. Nia remembers a sun that never rose. They ask whether you will help them leave, keep moving, or leave a weapon.', options, id => {
+      if (id !== 'survivors-handoff') { this.commitSurvivors(id); return; }
+      const primaries = g.weapons.equipped.map(index => g.weapons.states[index]).filter(state => !['pistol', 'melee'].includes(state.definition.kind));
+      if (!primaries.length) { g.ui.showToast('No primary available to hand over. Your pistol and blade stay with you.'); return; }
+      this.decision.open('WEAPON HANDOFF', 'Choose one primary. Confirming removes it from carried equipment once.', primaries.map(state => ({ id: state.definition.id, label: state.definition.name, confirm: `Give ${state.definition.name} to Voss.` })), weaponId => this.commitSurvivors(id, weaponId));
+    });
+  }
+
+  commitSurvivors(id, weaponId) {
+    const g = this.game, choices = { ...g.saves.mission(g.mission.id).choices };
+    const next = id === 'survivors-handoff' ? handoffWeapon(g.weapons.states, g.weapons.equipped, weaponId) : g.weapons.equipped;
+    if (!next || !commitSurvivor(choices, id)) return;
+    if (weaponId) choices[`given-${weaponId}`] = true;
+    g.saves.setMission(g.mission.id, { choices });
+    Object.assign(this.flags, choices);
+    g.weapons.equipped = next; g.weapons.slot = 0; g.player.model.setWeapon(g.weapons.current.definition.kind);
+    if (id === 'survivors-surface') for (const model of g.level.survivors) model.group.visible = false;
+    this.pendingCheckpoint = true;
+    g.ui.radio(id === 'survivors-surface' ? 'VOSS: We will follow your marks. Bring Maya back if you can.' : id === 'survivors-handoff' ? 'NIA: We choose to stay. Now we have a way to protect each other.' : 'TOMAS: End the signal. Give us one memory that is ours.', 9);
+    if (this.safeToSave()) { this.saveCheckpoint(); this.pendingCheckpoint = false; }
   }
 
   get mapState() {
@@ -223,6 +264,7 @@ export class UndergroundFlow extends MissionFlow {
     g.level.syncSurvival(snapshot.flags);
     super.restore(snapshot);
     Object.assign(this.flags, g.saves.mission(g.mission.id).choices);
+    g.level.syncSurvival(this.flags);
     this.equipment = [...snapshot.equipment]; this.battery = snapshot.battery;
     this.prepareLoadout(true); this.quietTime = 0; this.pendingCheckpoint = false;
     refreshUndergroundNavigation(g);
