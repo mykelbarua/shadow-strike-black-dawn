@@ -400,6 +400,29 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runUndergroundMapIntegration = async () => {
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON(), settings = { ...game.settings.value };
+  try {
+    resetProgress(); await game.startMission('underground-signal'); beginBriefing(); game.flow.skipOpening(); game.flow.continueOpening();
+    const f = game.flow, state = f.mapState;
+    check('crash map hides undiscovered platform and other floors', !state.areas.some(area => area.id === 'platform-zero' || area.id === 'maintenance'));
+    game.player.position.set(9.5, 3, -55); const deck = f.mapState;
+    check('elevated deck has its own floor and connectors', deck.floor.includes('MAINTENANCE') && deck.connectors.some(point => point.name.includes('DOWN')) && !deck.areas.some(area => area.id === 'platform-zero'));
+    game.player.position.set(0, 0, -18); const nav = game.navigation;
+    f.currentItem = f.items.find(item => item.id === 'emergency-hatch'); f.interact();
+    check('door changes rebuild route and enemy navigation', game.navigation !== nav && game.encounters.units.every(unit => unit.enemy.navigation === game.navigation));
+    game.map.open();
+    check('map panel reports current floor', game.map.panel.querySelector('.map-objective').textContent.includes('TRANSFER'));
+    game.map.close(); game.applySettings({ minimap: false, objectiveMarkers: false }); window.advanceFrames(1);
+    check('digital guidance can be disabled together', game.map.mini.hidden && game.map.marker.hidden);
+    const walk = { x: -12, y: 0, z: -39 };
+    moveCapsule(walk, 0, -34, .32, 1.2, game.level.colliders, game.level.bounds);
+    check('signed ventilation route remains physically traversable without digital guidance', walk.z < -72 && game.level.mapAreas.length >= 4);
+  } finally { game.applySettings(settings); game.saves.importJSON(saved); await game.startMission('silent-landing'); beginBriefing(); game.menu(); }
+  check('underground map captures no errors', errors.length === 0); return results;
+};
+
 window.runPlatformIntegration = async () => {
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   const saved = game.saves.exportJSON();

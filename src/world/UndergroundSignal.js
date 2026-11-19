@@ -3,6 +3,7 @@ import { UndergroundFlow } from './UndergroundFlow.js';
 import * as THREE from 'three';
 import { CharacterModel } from '../rendering/CharacterModel.js';
 import { buildPlatform, syncPlatform, PLATFORM_ROSTER } from './PlatformZero.js';
+import { buildMapBoards } from './UndergroundNavigation.js';
 
 const SHOTS = {
   street: { position: [7, 7, 34], target: [0, 5, 24], move: [-1.4, 0, -1.6] },
@@ -37,6 +38,7 @@ export class UndergroundSignal extends Level {
     this.buildTrain();
     this.buildSurvival();
     buildPlatform(this);
+    buildMapBoards(this);
     this.enemySpawns.push(...PLATFORM_ROSTER);
     this.buildWeather();
     this.rain.position.set(0, 4, 28);

@@ -297,6 +297,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** Checks use deterministic simulation; no measured physical-device pacing, visual acceptance, or FPS. The drone is an operator-owned spotting device rather than a separate damageable combatant. Later tunnel continuation is Step 6.
 
-**Commit:** this step — `feat(level-3): add platform zero encounter`. **Remote:** none. **Next:** Step 5 — underground map.
+**Commit:** `1f9a5a5` — `feat(level-3): add platform zero encounter`. **Remote:** none. **Next:** Step 5 — underground map.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 5 — Underground Map ✅
+
+**Implemented/files:** `UndergroundNavigation.js` provides floor names, local area discovery, elevation connectors and map-board signs. `MissionMap.js` scopes underground geometry, routes, discoveries, doors and hazards to known/current-floor content; shows the floor in the map header; and retains no enemy-position layer. `UndergroundFlow.js` exposes live hatch/decontamination/power state and rebuilds shared player-route/enemy navigation after access changes and checkpoint restore. Physical ventilation, maintenance and main-hall signs remain available with digital guidance off.
+
+**Tests/result:** 65/65 Node tests; production build passed; 262/262 sequential browser checks at 390×844 (7 new map checks), zero captured JavaScript errors. Tested unseen/other-floor suppression, deck connectors, navigation rebuild, map floor header, both guidance toggles off, and signed-route collision traversal.
+
+**Limitations:** Discovery is coarse authored-area discovery rather than a per-pixel fog-of-war system; the active objective remains mission intelligence. Layout/physical-device visual acceptance and FPS remain outstanding.
+
+**Commit:** this step — `feat(navigation): add level-3 underground mission map`. **Remote:** none. **Next:** Step 6 — Echo Tunnels.
 
 **Committed locally. Nothing was pushed.**

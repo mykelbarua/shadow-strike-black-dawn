@@ -3,6 +3,7 @@ import { MissionSequence, signalOpening } from './MissionSequence.js';
 import { CRASH_ITEMS, CRASH_STAGES, crashLoadout, insideTractionHazard, applyCrashInteraction } from './UndergroundSurvival.js';
 import { hasLineOfSight, overlaps } from './Collision.js';
 import { PLATFORM_STAGE, PLATFORM_ITEMS } from './PlatformZero.js';
+import { undergroundFloor, discoverAreas, refreshUndergroundNavigation } from './UndergroundNavigation.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
@@ -29,7 +30,7 @@ export class UndergroundFlow extends MissionFlow {
     this.ready = false; this.openingPaused = false;
     this.game.level.setPostCrash(true);
     this.game.level.syncSurvival(this.flags);
-    this.hazardCooldown = 0; this.tagTime = 0;
+    this.hazardCooldown = 0; this.tagTime = 0; this.knownAreas = new Set();
     for (const tag of this.game.level.platformTags) tag.visible = false;
     this.equipment = ['flashlight', 'bandage', 'damaged-radio']; this.battery = 100;
   }
@@ -169,7 +170,18 @@ export class UndergroundFlow extends MissionFlow {
       this.equipment = this.equipment.filter(id => id !== 'bandage');
       g.ui.showToast('Field bandage applied.');
     }
-    g.level.syncSurvival(this.flags); g.map.routeTimer = 0;
+    g.level.syncSurvival(this.flags);
+    refreshUndergroundNavigation(g);
+  }
+
+  get mapState() {
+    const g = this.game, p = g.player.position;
+    const areas = discoverAreas(g.level.mapAreas, p, this.knownAreas);
+    return { floor: undergroundFloor(p), areas,
+      connectors: g.level.connectors.filter(point => Math.abs(point.y - p.y) < 1.6 && Math.hypot(point.x - p.x, point.z - p.z) < 24),
+      doors: [{ x: 0, y: 0, z: -20, name: this.flags['emergency-hatch'] ? 'HATCH OPEN' : 'HATCH CLOSED' },
+        { x: 0, y: 0, z: -79, name: this.flags['platform-exit'] ? 'EXIT OPEN' : 'EXIT LOCKED' }].filter(point => Math.hypot(point.x - p.x, point.z - p.z) < 25),
+      hazards: !this.flags['traction-breaker'] && p.z > -35 ? [{ x: 0, y: 0, z: -22.4, name: 'LIVE RAIL' }] : [] };
   }
 
   get activeBudget() { return this.stage < 3 ? 4 : 10; }
@@ -194,6 +206,7 @@ export class UndergroundFlow extends MissionFlow {
     super.restore(snapshot);
     this.equipment = [...snapshot.equipment]; this.battery = snapshot.battery;
     this.prepareLoadout(true); this.quietTime = 0; this.pendingCheckpoint = false;
+    refreshUndergroundNavigation(g);
   }
 
   safeToSave() {

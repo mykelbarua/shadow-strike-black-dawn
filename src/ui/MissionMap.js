@@ -64,7 +64,8 @@ export class MissionMap {
   draw() {
     if (!this.game.level || !this.game.player) return;
     this.renderCanvas(this.canvas);
-    this.panel.querySelector('.map-objective').textContent = `${this.game.mission.definition.title} · ${this.target?.label || 'Mission complete'}`;
+    const floor = this.game.flow?.mapState?.floor;
+    this.panel.querySelector('.map-objective').textContent = `${this.game.mission.definition.title}${floor ? ` · ${floor}` : ''} · ${this.target?.label || 'Mission complete'}`;
     this.panel.querySelector('[data-map-route]').textContent = this.routeVisible ? 'Hide Route Hint' : 'Show Route Hint';
     this.panel.querySelector('.map-stages').innerHTML = (this.game.mission.stages || []).map((stage, index) => `<li>${index < this.game.mission.stage ? '✓' : index === this.game.mission.stage ? '◆' : '○'} ${stage.title}</li>`).join('');
   }
@@ -74,17 +75,27 @@ export class MissionMap {
     const ox = (w - (b.maxX - b.minX) * scale) / 2, oz = (h - (b.maxZ - b.minZ) * scale) / 2;
     const x = value => ox + (value - b.minX) * scale, z = value => oz + (value - b.minZ) * scale;
     ctx.fillStyle = '#0a202a'; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = '#35525c'; ctx.strokeRect(ox, oz, (b.maxX - b.minX) * scale, (b.maxZ - b.minZ) * scale);
+    const local = g.flow?.mapState;
+    if (local) {
+      ctx.font = 'bold 10px monospace'; ctx.fillStyle = '#c8dcd7'; ctx.fillText(local.floor, 8, 14);
+    }
+    const known = point => !local || local.areas.some(area => Math.hypot(point.x - area.x, point.z - area.z) < area.radius && Math.abs((point.y || 0) - g.player.position.y) < 1.6);
     ctx.fillStyle = '#49616a';
-    for (const box of g.level.colliders) if (box.maxY > (g.player.position.y - 0.5) && box.minY < g.player.position.y + 2) ctx.fillRect(x(box.minX), z(box.minZ), (box.maxX - box.minX) * scale, (box.maxZ - box.minZ) * scale);
+    for (const box of g.level.colliders) if (known({ x: (box.minX + box.maxX) / 2, y: g.player.position.y, z: (box.minZ + box.maxZ) / 2 }) && box.maxY > (g.player.position.y - 0.5) && box.minY < g.player.position.y + 2) ctx.fillRect(x(box.minX), z(box.minZ), (box.maxX - box.minX) * scale, (box.maxZ - box.minZ) * scale);
     const path = points => { if (!points?.length) return; ctx.beginPath(); points.forEach((p, i) => i ? ctx.lineTo(x(p.x), z(p.z)) : ctx.moveTo(x(p.x), z(p.z))); ctx.stroke(); };
     ctx.strokeStyle = '#77a6a5'; ctx.lineWidth = canvas === this.mini ? 1 : 2;
-    for (const route of g.level.mapRoutes || g.mission.definition.map.routes) path(route);
-    if (this.routeVisible) { ctx.strokeStyle = '#f0d294'; ctx.setLineDash([5, 4]); path([{ ...g.player.position }, ...this.route]); ctx.setLineDash([]); }
+    for (const route of g.level.mapRoutes || g.mission.definition.map.routes) {
+      if (!local) path(route);
+      else for (let i = 1; i < route.length; i++) if (known(route[i - 1]) && known(route[i])) path([route[i - 1], route[i]]);
+    }
+    if (this.routeVisible) { ctx.strokeStyle = '#f0d294'; ctx.setLineDash([5, 4]); path([{ ...g.player.position }, ...this.route.filter(known)]); ctx.setLineDash([]); }
     ctx.font = canvas === this.mini ? '7px monospace' : '12px monospace'; ctx.fillStyle = '#b6cecf';
-    for (const area of g.mission.definition.map.areas) ctx.fillText(area.name, x(area.x) + 3, z(area.z) - 4);
+    for (const area of local?.areas || g.mission.definition.map.areas) ctx.fillText(area.name, x(area.x) + 3, z(area.z) - 4);
+    if (local) for (const point of [...local.connectors, ...local.doors, ...local.hazards]) if (known(point)) { ctx.fillStyle = local.hazards.includes(point) ? '#efb77f' : '#a6cbd0'; ctx.fillText(point.name, x(point.x) + 3, z(point.z) - 4); }
     const mark = (p, symbol, color) => { ctx.fillStyle = color; ctx.fillText(symbol, x(p.x) - 4, z(p.z) + 4); };
-    mark(g.level.exit, '◉', '#8cd5b0'); if (this.target) mark(this.target, '◆', '#f1cc86');
-    for (const item of g.mission.discovered || []) mark(item, item.type === 'evidence' ? '▣' : '+', '#9dcde0');
+    if (known(g.level.exit)) mark(g.level.exit, '◉', '#8cd5b0');
+    if (this.target) mark(this.target, '◆', '#f1cc86');
+    for (const item of g.mission.discovered || []) if (known(item)) mark(item, item.type === 'evidence' ? '▣' : '+', '#9dcde0');
     ctx.save(); ctx.translate(x(g.player.position.x), z(g.player.position.z)); ctx.rotate(-g.camera.yaw); ctx.fillStyle = '#f5f5db'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(-5, 5); ctx.lineTo(5, 5); ctx.closePath(); ctx.fill(); ctx.restore();
   }
   dispose() { window.removeEventListener('keydown', this.keyHandler, true); this.panel.remove(); this.mini.remove(); this.marker.remove(); }
