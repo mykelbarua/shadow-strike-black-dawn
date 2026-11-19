@@ -29,7 +29,8 @@ export class EncounterManager {
         if (unit.active || unit.enemy.health <= 0) continue;
         const inStage = unit.stage <= this.stage;
         const distance = Math.hypot(unit.spawn.x - player.position.x, unit.spawn.z - player.position.z);
-        if (inStage && distance < (unit.spawn.trigger || 26)) this.activate(unit);
+        const eligible = !this.game.flow?.canActivate || this.game.flow.canActivate(unit);
+        if (inStage && eligible && distance < (unit.spawn.trigger || 26)) this.activate(unit);
       }
       while (this.active.length > MAX_ACTIVE_ENEMIES) this.deactivate(this.active[this.active.length - 1]);
     }
@@ -65,7 +66,7 @@ export class EncounterManager {
     enemy.grenadeTimer = 9;
   }
   activate(unit) {
-    if (this.active.length >= MAX_ACTIVE_ENEMIES) return;
+    if (this.active.length >= Math.min(MAX_ACTIVE_ENEMIES, this.game.flow?.activeBudget ?? MAX_ACTIVE_ENEMIES)) return;
     const cooldown = unit.enemy.grenadeTimer ?? 0;
     unit.active = true;
     unit.enemy.reset();
@@ -100,7 +101,8 @@ export class EncounterManager {
       for (const unit of this.units) {
         if (unit.enemy.health <= 0) continue;
         const distance = Math.hypot(unit.spawn.x - player.position.x, unit.spawn.z - player.position.z);
-        if (unit.stage <= this.stage && distance < (unit.spawn.trigger || 26)) this.activate(unit);
+        const eligible = !this.game.flow?.canActivate || this.game.flow.canActivate(unit);
+        if (unit.stage <= this.stage && eligible && distance < (unit.spawn.trigger || 26)) this.activate(unit);
       }
       while (this.active.length > MAX_ACTIVE_ENEMIES) this.deactivate(this.active[this.active.length - 1]);
     }

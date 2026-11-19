@@ -3,7 +3,7 @@ import '../src/mobile.css';
 import '../src/ui/mission.css';
 import { Game } from '../src/core/Game.js';
 import { SAVE_VERSION } from '../src/core/SaveManager.js';
-import { moveCapsule } from '../src/world/Collision.js';
+import { moveCapsule, hasLineOfSight } from '../src/world/Collision.js';
 
 const errors = [];
 window.addEventListener('error', event => errors.push(event.message));
@@ -204,8 +204,9 @@ window.runAtmosphereIntegration = async () => {
   check('district applies its own fog color', districtFog !== harborFog, `${harborFog} → ${districtFog}`);
   check('district dusk exposure applied', game.view.renderer.toneMappingExposure === 1.18);
   const beacon = game.level.beacons[0];
-  const beaconOn = beacon.light.intensity, beaconLater = (window.advanceFrames(30), beacon.light.intensity);
-  check('emergency beacons pulse', beaconOn !== beaconLater || beaconOn > 0, `${beaconOn} → ${beaconLater}`);
+  const pulseLevels = new Set();
+  for (let i = 0; i < 180; i++) { window.advanceFrames(1); pulseLevels.add(beacon.light.intensity); }
+  check('emergency beacons pulse across a complete cycle', pulseLevels.has(0) && [...pulseLevels].some(value => value > 0));
   const beamTarget = game.level.searchlights[0].target.position.x;
   window.advanceFrames(60);
   check('searchlights sweep', game.level.searchlights[0].target.position.x !== beamTarget);
@@ -397,6 +398,52 @@ window.runMapIntegration = async () => {
   check('leaving mission clears map markers', game.map.mini.hidden && game.map.marker.hidden && game.map.route.length === 0);
   await game.startMission('silent-landing'); beginBriefing(); game.menu();
   check('map has no errors', errors.length === 0); return results;
+};
+
+window.runPlatformIntegration = async () => {
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON();
+  try {
+    resetProgress(); await game.startMission('underground-signal'); beginBriefing(); game.flow.skipOpening(); game.flow.continueOpening();
+    const f = game.flow, level = game.level;
+    f.flags['emergency-hatch'] = true; f.flags['recovery-case'] = true; f.stage = 3; level.syncSurvival(f.flags);
+    check('Platform Zero owns eight units and stays dormant before the section', game.encounters.units.filter(unit => unit.spawn.section === 'platform').length === 8 && !game.encounters.units.some(unit => unit.spawn.section === 'platform' && unit.active));
+    game.player.position.set(-7, 0, -34.5); window.advanceFrames(1);
+    check('camera console is reachable through normal proximity targeting', f.currentItem?.id === 'platform-camera');
+    game.player.position.set(0, 0, -43); window.advanceFrames(1);
+    check('entering the hall activates bounded local patrols', game.encounters.active.length > 0 && game.encounters.active.length <= 10);
+    const act = id => { f.currentItem = f.items.find(item => item.id === id); f.interact(); };
+    act('platform-camera'); window.advanceFrames(1);
+    check('camera control tags local patrols and disables the drone', f.tagTime > 0 && !level.platformDrone.visible && level.platformTags.some(tag => tag.visible));
+    act('platform-lights'); window.advanceFrames(1);
+    check('lighting control changes patrol visibility', game.encounters.units.find(unit => unit.id === 'platform-0').enemy.visibilityScale === 0.6);
+    act('platform-research'); act('platform-research');
+    check('research recording persists once', f.evidence.filter(id => id === 'platform-research').length === 1 && game.saves.mission('underground-signal').evidence.includes('platform-research'));
+    act('platform-exit'); check('decontamination stays locked while patrols remain', !f.flags['platform-exit'] && level.platformDoor.visible);
+    const vent = { x: -12, y: 0, z: -39 }, stand = { ...{ x: -12, y: 0, z: -39 } };
+    moveCapsule(vent, 0, -34, 0.32, 1.2, level.colliders, level.bounds);
+    moveCapsule(stand, 0, -34, 0.32, 1.78, level.colliders, level.bounds);
+    check('ventilation route is traversable crouched and blocks standing', vent.z < -72 && stand.z > -44);
+    game.player.position.set(9.5, 0, -35.5); game.player.velocity.set(0, 0, 0); game.camera.yaw = 0;
+    for (let i = 0; i < 260; i++) { game.input.keys.add('ArrowUp'); game.player.update(1 / 60, game.input, game.camera, i / 60); }
+    game.input.keys.clear();
+    check('maintenance ramp reaches the elevated deck', game.player.position.y > 2.8 && game.player.position.z < -48);
+    for (let i = 0; i < 450; i++) { game.input.keys.add('ArrowUp'); game.player.update(1 / 60, game.input, game.camera, i / 60); }
+    game.input.keys.clear();
+    check('maintenance route descends to the common exit', game.player.position.y < 0.2 && game.player.position.z < -76);
+    const main = { x: 0, y: 0, z: -34 };
+    moveCapsule(main, 0, -43, 0.32, 1.78, level.colliders, level.bounds);
+    check('main platform route reaches the same exit', main.z < -76);
+    const blockedSight = hasLineOfSight({ x: -12, y: 1, z: -50 }, { x: -6, y: 1, z: -50 }, level.colliders);
+    check('solid ventilation wall blocks sight', !blockedSight);
+    for (const unit of game.encounters.units) unit.enemy.damage(1000, game.player.position, 'head');
+    act('platform-exit'); check('secured decontamination opens physically', f.flags['platform-exit'] && !level.platformDoor.visible && !level.colliders.includes(level.platformDoorCollider));
+    game.player.position.set(0, 0, -77); f.quietTime = 4; game.player.damageCooldown = 0;
+    f.saveCheckpoint(); const cp = game.saves.mission('underground-signal').checkpoint;
+    f.restart(); f.restore(cp);
+    check('post-encounter checkpoint restores controls, evidence and door', f.flags['platform-exit'] && f.flags['platform-camera'] && !level.platformDoor.visible && f.evidence.includes('platform-research'));
+  } finally { game.saves.importJSON(saved); await game.startMission('silent-landing'); beginBriefing(); game.menu(); }
+  check('Platform Zero captures no errors', errors.length === 0); return results;
 };
 
 window.runSurvivalIntegration = async () => {

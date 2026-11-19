@@ -2,6 +2,7 @@ import { Level } from './Level.js';
 import { UndergroundFlow } from './UndergroundFlow.js';
 import * as THREE from 'three';
 import { CharacterModel } from '../rendering/CharacterModel.js';
+import { buildPlatform, syncPlatform, PLATFORM_ROSTER } from './PlatformZero.js';
 
 const SHOTS = {
   street: { position: [7, 7, 34], target: [0, 5, 24], move: [-1.4, 0, -1.6] },
@@ -35,6 +36,8 @@ export class UndergroundSignal extends Level {
     this.buildStation();
     this.buildTrain();
     this.buildSurvival();
+    buildPlatform(this);
+    this.enemySpawns.push(...PLATFORM_ROSTER);
     this.buildWeather();
     this.rain.position.set(0, 4, 28);
     this.rain.scale.set(0.42, 0.7, 0.22);
@@ -203,6 +206,7 @@ export class UndergroundSignal extends Level {
     this.recoveryCase.visible = !flags['recovery-case'];
     this.securityShutter.position.y = flags['security-event'] ? 4 : 1.3;
     this.securityLamp.material = flags['security-event'] ? this.lamp : this.cyan;
+    syncPlatform(this, flags);
   }
 
   update(dt, time, quality) {

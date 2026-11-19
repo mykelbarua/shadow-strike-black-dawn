@@ -285,6 +285,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** The security event uses authored shutter/light/dialogue cues; characters remain procedural. Platform Zero and later mission sections are the next steps. Real-device feel and visual acceptance remain unmeasured in this embedded browser.
 
-**Commit:** this step — `feat(level-3): implement derailment survival section`. **Remote:** none. **Next:** Step 4 — Platform Zero.
+**Commit:** `81c6c6d` — `feat(level-3): implement derailment survival section`. **Remote:** none. **Next:** Step 4 — Platform Zero.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 4 — Platform Zero ✅
+
+**Implemented/files:** `PlatformZero.js` authors medical-transfer/decontamination spaces, eight stable patrol units (including operator and elevated sniper), enclosed crouch ventilation, main hall, and a maintenance deck with two ramps. `UndergroundFlow.js` connects the crash recovery to the hall, camera shutdown and eight-second local tags, lighting/visibility control, operator-linked spotting drone, persistent research recording, and secured exit. Shared encounter hooks respect the mission budget, section, elevation and local visibility; earlier missions retain their defaults. Door collision follows its saved state.
+
+**Tests/result:** 63/63 Node tests and production build passed. Full regression: 254/254 browser checks at 390×844, followed by 15/15 Platform Zero checks after adding normal console-proximity verification. All three route segments reach the exit, the ventilation wall blocks sight, and the post-encounter checkpoint restores evidence/controls/door. Zero captured JavaScript errors. Repaired an older atmosphere fixture to sample a full beacon cycle rather than two phase-dependent instants.
+
+**Limitations:** Checks use deterministic simulation; no measured physical-device pacing, visual acceptance, or FPS. The drone is an operator-owned spotting device rather than a separate damageable combatant. Later tunnel continuation is Step 6.
+
+**Commit:** this step — `feat(level-3): add platform zero encounter`. **Remote:** none. **Next:** Step 5 — underground map.
 
 **Committed locally. Nothing was pushed.**

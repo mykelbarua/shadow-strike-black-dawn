@@ -64,7 +64,7 @@ export class Enemy {
     const dx = player.position.x - this.position.x, dz = player.position.z - this.position.z;
     const distance = Math.hypot(dx, dz);
     const dot = distance ? (-Math.sin(this.heading) * dx - Math.cos(this.heading) * dz) / distance : 1;
-    const vision = this.archetype.vision * (player.crouched ? 0.7 : 1);
+    const vision = this.archetype.vision * (player.crouched ? 0.7 : 1) * (this.visibilityScale ?? 1);
     const visible = distance < vision && (this.alerted || dot > 0.25 || distance < 3.8) && hasLineOfSight(this.eye, this.targetEye, this.level.colliders);
     if (visible) {
       this.detection = Math.min(1, this.detection + dt * (player.crouched ? 0.45 : player.sprinting ? 1.7 : 0.9) * Math.max(0.45, 1.8 - distance / 18));

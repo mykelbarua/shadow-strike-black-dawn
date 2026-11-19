@@ -2,13 +2,14 @@ import { MissionFlow } from './MissionFlow.js';
 import { MissionSequence, signalOpening } from './MissionSequence.js';
 import { CRASH_ITEMS, CRASH_STAGES, crashLoadout, insideTractionHazard, applyCrashInteraction } from './UndergroundSurvival.js';
 import { hasLineOfSight, overlaps } from './Collision.js';
+import { PLATFORM_STAGE, PLATFORM_ITEMS } from './PlatformZero.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
     super(game);
     this.cues = [];
-    this.stages = CRASH_STAGES;
-    this.items = CRASH_ITEMS.map(item => ({ ...item }));
+    this.stages = [...CRASH_STAGES, PLATFORM_STAGE];
+    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS].map(item => ({ ...item }));
     this.openingKey = event => {
       if (event.code === 'Escape' && game.state === 'cinematic') {
         event.preventDefault(); game.pause();
@@ -28,7 +29,8 @@ export class UndergroundFlow extends MissionFlow {
     this.ready = false; this.openingPaused = false;
     this.game.level.setPostCrash(true);
     this.game.level.syncSurvival(this.flags);
-    this.hazardCooldown = 0;
+    this.hazardCooldown = 0; this.tagTime = 0;
+    for (const tag of this.game.level.platformTags) tag.visible = false;
     this.equipment = ['flashlight', 'bandage', 'damaged-radio']; this.battery = 100;
   }
 
@@ -130,9 +132,25 @@ export class UndergroundFlow extends MissionFlow {
     const g = this.game, item = this.currentItem;
     if (!item && g.nearExit) {
       if (!this.exitReady) { g.ui.showToast('Recover the primary weapon and secure the service access first.'); return; }
-      g.showMissions(); g.ui.showToast('Derailment section complete. Platform Zero continues in the next build.'); return;
+      if (this.stage === 2) {
+        this.stage = 3; this.pendingCheckpoint = true;
+        g.ui.radio('VALE: Platform Zero. Medical transfers, armed escorts. Ventilation west; maintenance rises to the east.', 9);
+        g.map.routeTimer = 0;
+      }
+      return;
     }
-    if (!item || !applyCrashInteraction(this, item.id)) return;
+    if (!item) return;
+    if (PLATFORM_ITEMS.some(entry => entry.id === item.id) && this.stage < 3) return;
+    if (item.type === 'platform-exit' && !g.encounters.stageClear(3)) { g.ui.showToast('Secure the transfer hall before opening decontamination.'); return; }
+    if (!applyCrashInteraction(this, item.id)) return;
+    if (item.type === 'camera') { this.tagTime = 8; g.ui.showToast('Transfer cameras disabled. Local patrol tags available for eight seconds.'); }
+    if (item.type === 'lights') g.ui.showToast('Emergency lighting selected. Patrol visibility reduced.');
+    if (item.type === 'recording') {
+      this.evidence.push(item.id);
+      g.saves.setMission(g.mission.id, { evidence: [...new Set([...g.saves.mission(g.mission.id).evidence, ...this.evidence])] });
+      g.ui.radio('RESEARCH LOG: Helios does not demand obedience. It implants the memory of choosing it. Medical transfers remain conscious during induction.', 11);
+    }
+    if (item.type === 'platform-exit') { this.pendingCheckpoint = true; g.ui.radio('VALE: Decontamination secured. The next service tunnel leads toward the signal.', 8); }
     if (item.type === 'radio') g.ui.radio('VALE: Radio damaged. Maya’s last packet is cached: follow service access to Platform Zero.', 8);
     if (item.type === 'hatch') g.ui.showToast(`Access released. ${g.input.bindingLabel('crouch')} to crouch beneath the beam.`, 5);
     if (item.type === 'breaker') g.ui.showToast('Traction power isolated. The amber rail strip is safe.');
@@ -154,13 +172,23 @@ export class UndergroundFlow extends MissionFlow {
     g.level.syncSurvival(this.flags); g.map.routeTimer = 0;
   }
 
+  get activeBudget() { return this.stage < 3 ? 4 : 10; }
+  canActivate(unit) {
+    if (Math.abs((unit.spawn.y || 0) - this.game.player.position.y) > 4) return false;
+    if (!unit.spawn.section) return true;
+    if (this.stage < 3 || this.game.player.position.z >= -30) return false;
+    return hasLineOfSight({ x: unit.spawn.x, y: (unit.spawn.y || 0) + 1.6, z: unit.spawn.z }, this.game.player.eye, this.game.level.colliders)
+      || Math.hypot(unit.spawn.x - this.game.player.position.x, unit.spawn.z - this.game.player.position.z) < 8;
+  }
+
   snapshot() { return { ...super.snapshot(), version: 2, equipment: [...this.equipment], battery: this.battery }; }
 
   restore(snapshot) {
     const g = this.game;
     // Validate against the restored door state before mutating the mission.
-    const boxes = g.level.colliders.filter(box => box !== g.level.hatchCollider);
+    const boxes = g.level.colliders.filter(box => box !== g.level.hatchCollider && box !== g.level.platformDoorCollider);
     if (!snapshot.flags['emergency-hatch']) boxes.push(g.level.hatchCollider);
+    if (!snapshot.flags['platform-exit']) boxes.push(g.level.platformDoorCollider);
     if (boxes.some(box => overlaps(snapshot.player, 0.3, 1.78, box))) throw new Error('Checkpoint intersects crash geometry.');
     g.level.syncSurvival(snapshot.flags);
     super.restore(snapshot);
@@ -169,13 +197,27 @@ export class UndergroundFlow extends MissionFlow {
   }
 
   safeToSave() {
-    return this.flags['recovery-case'] && this.game.encounters.stageClear(1) && !insideTractionHazard(this.game.player.position, this.flags['traction-breaker']) && super.safeToSave();
+    return this.flags['recovery-case'] && this.game.encounters.stageClear(1) && (this.stage < 3 || this.game.encounters.stageClear(3)) && !insideTractionHazard(this.game.player.position, this.flags['traction-breaker']) && super.safeToSave();
   }
 
   update(dt) {
     const g = this.game, p = g.player;
     if (!p) return;
     this.quietTime = p.damageCooldown > 0 ? 0 : this.quietTime + dt;
+    if (this.stage === 2 && p.position.z < -32 && g.encounters.stageClear(1)) { this.stage = 3; this.pendingCheckpoint = true; g.map.routeTimer = 0; }
+    this.tagTime = Math.max(0, (this.tagTime || 0) - dt);
+    const operator = g.encounters.units.find(unit => unit.id === 'platform-4');
+    g.level.platformDrone.visible = this.stage >= 3 && Boolean(operator?.enemy.health > 0) && !this.flags['platform-camera'];
+    if (g.level.platformDrone.visible) {
+      g.level.platformDrone.position.x = 5 + Math.sin(g.time * 0.6) * 2;
+      if (p.position.z < -40 && Math.hypot(p.position.x - g.level.platformDrone.position.x, p.position.z + 60) < 12 && hasLineOfSight(g.level.platformDrone.position, p.eye, g.level.colliders)) operator.enemy.hear(p.position, 18);
+    }
+    g.level.platformTags.forEach((tag, i) => {
+      const unit = g.encounters.units.find(entry => entry.id === `platform-${i}`);
+      tag.visible = this.tagTime > 0 && unit?.active && unit.enemy.health > 0;
+      if (unit) tag.position.set(unit.enemy.position.x, unit.enemy.position.y + 2.5, unit.enemy.position.z);
+    });
+    for (const unit of g.encounters.units) if (unit.spawn.section === 'platform') unit.enemy.visibilityScale = this.flags['platform-lights'] ? 0.6 : 1;
     if (g.input.consumeAction('flashlight')) this.light.visible = !this.light.visible;
     this.light.position.copy(p.eye); this.light.target.position.copy(p.eye).addScaledVector(g.camera.forward, 20);
     this.hazardCooldown = Math.max(0, this.hazardCooldown - dt);
