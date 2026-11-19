@@ -369,6 +369,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** Deterministic acceptance is not a physical-device pacing or visual assessment. The turret uses a bounded two-second firing cycle. Subject rendering is procedural, with shared fall presentation.
 
-**Commit:** this step — `feat(level-3): add containment breach encounter`. **Remote:** none. **Next:** Step 11 — False Maya.
+**Commit:** `bf9dfd9` — `feat(level-3): add containment breach encounter`. **Remote:** none. **Next:** Step 11 — False Maya.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 11 — False Maya ✅
+
+**Implemented/files:** `FalseMaya.js` authors the glass observation chamber and translucent, explicitly labeled synthetic projection. Four beats cover the biometric failure, Vale identity projection, false death claim and live Maya interruption. Flow reuses cinematic pause/skip/Continue and records identical critical flags without moving Vale back to the crash site.
+
+**Tests/result:** 76/76 Node tests; production build; 332/332 sequential phone-size browser checks passed, including seven revelation checks and one Node convergence test. Zero captured errors.
+
+**Limitations:** The projection’s change is stylized scale/color/material rather than a photoreal facial morph. Dialogue remains subtitled. Visual acceptance and physical-device timing remain outstanding.
+
+**Commit:** this step — `feat(story): add false maya revelation`. **Remote:** none. **Next:** Step 12 — Warden Kade.
 
 **Committed locally. Nothing was pushed.**

@@ -8,6 +8,7 @@ import { buildEcho, ECHO_ROSTER, gasActive } from './EchoTunnels.js';
 import { buildShelter } from './SurvivorShelter.js';
 import { buildSignalChamber } from './SignalChamber.js';
 import { buildContainment, syncContainment, BREACH_ROSTER } from './ContainmentBreach.js';
+import { buildFalseMaya } from './FalseMaya.js';
 
 const SHOTS = {
   street: { position: [7, 7, 34], target: [0, 5, 24], move: [-1.4, 0, -1.6] },
@@ -47,6 +48,7 @@ export class UndergroundSignal extends Level {
     buildShelter(this);
     buildSignalChamber(this);
     buildContainment(this);
+    buildFalseMaya(this);
     this.optionalAccess = this.box(5, -1.5, -158, 1.5, 3, .2, this.rust);
     this.label('OPTIONAL SUPPLY / ACCESS CHARGE', 5, .2, -157.8, 6, .4);
     this.flareLight = new THREE.PointLight('#ffb66c', 90, 18); this.flareLight.visible = false; this.group.add(this.flareLight);
@@ -231,5 +233,5 @@ export class UndergroundSignal extends Level {
     else this.hazardStrip.visible = true;
   }
 
-  dispose() { this.soldier?.dispose(); for (const model of this.survivors || []) model.dispose(); for (const subject of this.subjects || []) subject.dispose(); super.dispose(); }
+  dispose() { this.soldier?.dispose(); for (const model of this.survivors || []) model.dispose(); for (const subject of this.subjects || []) subject.dispose(); this.projection?.dispose(); super.dispose(); }
 }

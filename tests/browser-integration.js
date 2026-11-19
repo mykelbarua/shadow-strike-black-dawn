@@ -400,6 +400,24 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runFalseMayaIntegration = async () => {
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON();
+  try {
+    for (const skip of [false,true]) {
+      resetProgress(); await game.startMission('underground-signal'); beginBriefing(); game.flow.skipOpening(); game.flow.continueOpening();
+      const f=game.flow; f.stage=7; for(const node of ['cooling','amplifier','security'])f.flags[`node-${node}`]=true;
+      game.player.position.set(0,-3,-265); const start=game.player.position.clone();
+      f.currentItem=f.items.find(item=>item.id==='false-maya'); f.interact();
+      check(`False Maya ${skip?'skip':'natural'} locks input and marks synthetic projection`, game.state==='cinematic' && !game.input.active && game.level.projectionLabel.visible);
+      if(skip)f.skipOpening();else f.sequence.update(30);
+      check('revelation commits critical information once at the same position', f.flags['false-maya-complete'] && f.flags['maya-live-interruption'] && f.flags['boss-unlocked'] && start.distanceTo(game.player.position)===0);
+      f.continueOpening(); check('revelation Continue returns to gameplay', game.state==='playing' && game.input.active);
+    }
+  } finally { game.saves.importJSON(saved); await game.startMission('silent-landing'); beginBriefing(); game.menu(); }
+  check('False Maya captures no errors',errors.length===0);return results;
+};
+
 window.runContainmentIntegration = async () => {
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   const saved = game.saves.exportJSON();

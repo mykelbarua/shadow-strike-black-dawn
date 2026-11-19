@@ -10,6 +10,7 @@ import { MissionDecision } from '../ui/MissionDecision.js';
 import { TacticalGear, GEAR } from './TacticalGear.js';
 import { SIGNAL_STAGE, SIGNAL_ITEMS, collectFragment } from './SignalChamber.js';
 import { BREACH_STAGE, BREACH_ITEMS, disableNode, nodesComplete } from './ContainmentBreach.js';
+import { FALSE_MAYA_STAGE, FALSE_MAYA_ITEM, FALSE_MAYA_BEATS, recordRevelation, drawFalseMaya } from './FalseMaya.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
@@ -21,8 +22,8 @@ export class UndergroundFlow extends MissionFlow {
       { id: 'shelter-kit', type: 'kit', label: 'Collect optional tactical kit and filter mask', x: 6, y: -3, z: -151 },
       { id: 'battery-crate', type: 'battery', label: 'Replace flashlight battery', x: -5, y: -3, z: -147 },
     ];
-    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE, SIGNAL_STAGE, BREACH_STAGE];
-    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...BREACH_ITEMS, ...this.itemsGear].map(item => ({ ...item }));
+    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE, SIGNAL_STAGE, BREACH_STAGE, FALSE_MAYA_STAGE];
+    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...BREACH_ITEMS, FALSE_MAYA_ITEM, ...this.itemsGear].map(item => ({ ...item }));
     this.openingKey = event => {
       if (event.code === 'Escape' && game.state === 'cinematic') {
         event.preventDefault(); game.pause();
@@ -68,9 +69,14 @@ export class UndergroundFlow extends MissionFlow {
   }
 
   beginOpening(withRecap) {
+    this.beginSequence(signalOpening(withRecap), false);
+  }
+
+  beginSequence(beats, revelation = false) {
     const g = this.game;
+    this.sequenceKind = revelation ? 'revelation' : 'opening';
     this.stopCues();
-    g.level.setPostCrash(false);
+    if (!revelation) g.level.setPostCrash(false);
     g.state = 'cinematic';
     g.input.active = false;
     g.player.model.group.visible = false;
@@ -85,7 +91,7 @@ export class UndergroundFlow extends MissionFlow {
     this.skipButton.focus();
     g.audio.setPaused(false);
     g.audio.start();
-    this.sequence = new MissionSequence(signalOpening(withRecap), beat => {
+    this.sequence = new MissionSequence(beats, beat => {
       speaker.textContent = beat.speaker;
       line.textContent = beat.text;
       let cue;
@@ -95,18 +101,19 @@ export class UndergroundFlow extends MissionFlow {
       if (beat.cue === 'rain') cue = g.audio.noise(1.4, 0.22, 800);
       if (cue) this.cues.push(cue);
     }, (beat, progress, dt = 0) => {
-      g.level.drawOpening(g.view.camera, beat.shot, progress, g.settings.value, dt);
+      if (revelation) drawFalseMaya(g.level, g.view.camera, beat, progress, g.settings.value);
+      else g.level.drawOpening(g.view.camera, beat.shot, progress, g.settings.value, dt);
     }, () => {
       this.stopCues();
-      g.level.setPostCrash(true);
-      g.player.position.set(g.level.spawn.x, g.level.spawn.y, g.level.spawn.z);
+      if (revelation) { recordRevelation(this.flags); this.stage = 8; this.pendingCheckpoint = true; }
+      else { g.level.setPostCrash(true); g.player.position.set(g.level.spawn.x, g.level.spawn.y, g.level.spawn.z); }
       this.ready = true;
       this.skipButton.hidden = true;
       this.continueButton.hidden = false;
       this.continueButton.focus();
-      speaker.textContent = 'THE DERAILMENT';
-      line.textContent = 'Vale regains consciousness in the damaged carriage.';
-      g.level.drawOpening(g.view.camera, 'crash', 1, g.settings.value, 0);
+      speaker.textContent = revelation ? 'SYNTHETIC SIGNAL EXPOSED' : 'THE DERAILMENT';
+      line.textContent = revelation ? 'The projection was false. A live Maya transmission warned Vale about Kade. Vale’s identity remains unverified.' : 'Vale regains consciousness in the damaged carriage.';
+      if (!revelation) g.level.drawOpening(g.view.camera, 'crash', 1, g.settings.value, 0);
       g.audio.setPaused(true);
     });
   }
@@ -161,6 +168,10 @@ export class UndergroundFlow extends MissionFlow {
       return;
     }
     if (!item) return;
+    if (item.type === 'false-maya') {
+      if (nodesComplete(this.flags) && !this.flags['false-maya-complete']) this.beginSequence(FALSE_MAYA_BEATS, true);
+      return;
+    }
     if (item.type === 'node' && this.stage === 7) {
       if (!disableNode(this.flags, item.node)) return;
       if (item.node === 'amplifier') for (const subject of g.level.subjects) if (subject.outcome === 'conditioned') subject.outcome = 'released';
