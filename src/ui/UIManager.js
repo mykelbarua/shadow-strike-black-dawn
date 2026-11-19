@@ -34,6 +34,7 @@ export class UIManager {
         <div class="control-hint">ARROWS MOVE · TAB FIRE · SHIFT WEAPON · X SPRINT · RMB AIM</div>
       </section>
       <section class="overlay screen" data-screen="briefing" hidden><div class="overlay-card result-card"><div class="eyebrow" data-briefing-kicker>MISSION BRIEFING</div><h2 data-briefing-title>OPERATION</h2><p data-briefing-copy></p><button class="primary" data-action="begin-mission">BEGIN OPERATION <b>↗</b></button><button class="text-button" data-action="skip-recap">SKIP RECAP <span>↗</span></button><button class="text-button" data-action="mission-select">MISSION SELECTION <span>↗</span></button></div></section>
+      <section class="screen cinematic-screen" data-screen="cinematic" aria-label="Mission opening" hidden><div class="cinematic-heading eyebrow">METRO LINE C-9 / FIELD RECORD</div><div class="cinematic-caption" aria-live="polite"><span data-sequence-speaker></span><p data-sequence-line></p></div><div class="cinematic-actions"><button data-action="skip-opening">Skip sequence</button><button data-action="continue-opening" hidden>Continue</button><button data-action="mission-select">Mission selection</button></div></section>
       <section class="overlay screen" data-screen="paused" hidden><div class="overlay-card"><div class="eyebrow">CONNECTION HELD</div><h2>OPERATION<br>PAUSED</h2><p>Take a breath. The checkpoint can wait.</p><button class="primary" data-action="resume">RESUME OPERATION <b>↗</b></button><div class="overlay-actions"><button data-action="restart">Restart mission</button><button data-action="restore-checkpoint" data-hud="checkpointButton" hidden>Restart saved checkpoint</button><button data-action="manual">Field manual</button><button data-action="settings">Settings</button><button data-action="menu">Mission selection</button></div></div></section>
       <section class="overlay screen" data-screen="result" hidden><div class="overlay-card result-card"><div class="eyebrow" data-hud="resultEyebrow">SIGNAL LOST</div><h2 data-hud="resultTitle">OPERATOR<br>DOWN</h2><p data-hud="resultCopy">Regroup and find another approach.</p><div class="result-stats"><div><strong data-hud="resultKills">0 / 6</strong><span>GUARDS NEUTRALIZED</span></div><div><strong data-hud="resultTime">00:00</strong><span>TIME IN FIELD</span></div><div><strong data-hud="resultAccuracy">0%</strong><span>ACCURACY</span></div></div><button class="primary" data-action="restart">REDEPLOY <b>↗</b></button><button class="text-button" data-action="menu">MISSION SELECTION <span>↗</span></button></div></section>
       <div class="modal-backdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><div><div class="eyebrow">OPERATOR CONFIGURATION</div><h2 id="modal-title">SETTINGS</h2></div><button class="close-modal" aria-label="Close dialog" data-action="close">✕</button></header><div class="modal-body"></div><footer>All changes apply immediately. Settings are saved on this device.</footer></section></div>
@@ -54,7 +55,9 @@ export class UIManager {
       if (!button) return;
       event.stopPropagation();
       const action = button.dataset.action;
-      if (action === 'begin-mission' || action === 'skip-recap') callbacks.onBeginMission?.();
+      if (action === 'begin-mission' || action === 'skip-recap') callbacks.onBeginMission?.(action);
+      else if (action === 'skip-opening') callbacks.onSkipSequence?.();
+      else if (action === 'continue-opening') callbacks.onContinueSequence?.();
       else if (action === 'mission-select') callbacks.onMenu?.();
       else if (action === 'restore-checkpoint') callbacks.onRestoreCheckpoint?.();
       else if (action === 'bind') {

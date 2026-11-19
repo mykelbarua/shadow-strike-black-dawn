@@ -49,11 +49,11 @@ export class MissionManager {
     return this.id === 'broken-district' && !progress['silent-landing'].completed;
   }
   beginBriefing(callback) { this.beginCallback = callback; }
-  finishBriefing() {
+  finishBriefing(action) {
     if (this.game.state !== 'briefing') return;
     const callback = this.beginCallback;
     this.beginCallback = null;
-    callback?.();
+    callback?.(action);
   }
   update(dt) { this.flow?.update(dt); }
   dispose() { this.flow?.dispose(); this.flow = null; }

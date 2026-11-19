@@ -46,7 +46,9 @@ export class Game {
       onStart: () => this.showMissions(), onResume: () => this.resume(),
       onRestart: () => this.start(), onMenu: () => this.showMissions(),
       onPause: () => this.pause(), onSettings: patch => this.applySettings(patch),
-      onBeginMission: () => this.mission.finishBriefing(),
+      onBeginMission: action => this.mission.finishBriefing(action),
+      onSkipSequence: () => this.flow?.skipOpening?.(),
+      onContinueSequence: () => this.flow?.continueOpening?.(),
       onRestoreCheckpoint: () => this.restoreCheckpoint(),
       hasCheckpoint: () => Boolean(this.saves.value.missions[this.mission.id].checkpoint),
       onTouch: () => this.input.setTouchMode(true),
@@ -74,7 +76,7 @@ export class Game {
     this.lastTickWall = performance.now();
     if (!window.__deterministicHarness) {
       this.watchdog = setInterval(() => {
-        if (this.state === 'playing' && performance.now() - this.lastTickWall > 2500) {
+        if (['playing', 'cinematic'].includes(this.state) && performance.now() - this.lastTickWall > 2500) {
           this.pause();
           this.ui.showToast('The window stopped drawing, so the operation was paused. Click Resume to continue.', 8);
         }
@@ -119,7 +121,10 @@ export class Game {
     const copy = recap ? `${data.briefing} ${data.recap}` : data.briefing;
     this.state = 'briefing'; this.input.active = false; this.input.reset(); this.input.unlock(); this.audio.setPaused(true);
     this.ui.setScreen('briefing', { title: data.title, kicker: recap ? 'PREVIOUSLY / SHADOW STRIKE' : 'FIELD BRIEFING', copy, hasRecap: recap });
-    this.mission.beginBriefing(() => this.enterMission());
+    this.mission.beginBriefing(action => {
+      if (this.flow.beginOpening) this.flow.beginOpening(recap && action !== 'skip-recap');
+      else this.enterMission();
+    });
   }
   showMissions() {
     this.mission.cancel(); this.state = 'missions'; this.input.active = false; this.input.unlock(); this.audio.setPaused(true);
@@ -149,6 +154,7 @@ export class Game {
     if (this.mission.id === 'silent-landing') this.ui.showToast('Neutralize the guard detail, then extract at the north gate. Use cover.', 5);
   }
   resume() {
+    if (this.flow?.openingPaused) { this.flow.resumeOpening(); return; }
     this.state = 'playing'; this.ui.setScreen('playing');
     this.input.reset(); this.input.active = true; this.input.lock();
     this.audio.start().then(() => { if (!this.audio.available) this.ui.showToast('Audio unavailable. Visual combat cues remain active.'); });
@@ -156,7 +162,9 @@ export class Game {
     this.audio.setAmbience(this.mission.id === 'broken-district' ? 'district' : 'harbor');
   }
   pause() {
-    if (this.state !== 'playing' || this.ui.modalOpen) return;
+    if (this.ui.modalOpen) return;
+    if (this.state === 'cinematic' && this.flow?.pauseOpening?.()) return;
+    if (this.state !== 'playing') return;
     this.state = 'paused'; this.input.active = false;
     this.input.reset(); this.input.unlock(); this.audio.setPaused(true); this.ui.setScreen('paused');
   }
@@ -244,7 +252,8 @@ export class Game {
     if (this.input.consumeAction('performance')) this.applySettings({ showFps: !this.settings.value.showFps });
     if (this.input.consumeAction('pause') && !this.ui.modalOpen && this.state === 'playing') this.pause();
     this.map.update(dt);
-    if (this.state === 'playing') {
+    if (this.state === 'cinematic') this.flow?.updateOpening(dt);
+    else if (this.state === 'playing') {
       this.elapsed += dt;
       this.player.speedPenalty = 1 - (this.weapons.current.definition.movementPenalty || 0);
       this.player.update(dt, this.input, this.camera, this.time);

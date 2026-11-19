@@ -38,6 +38,8 @@ export class AudioManager {
         this.applySettings(this.settings);
       }
       await this.context.resume(); this.active = true;
+      this.setAmbience(this.ambience);
+      if (this.paused) await this.context.suspend();
     } catch { this.available = false; }
   }
   applySettings(settings) {
@@ -48,6 +50,7 @@ export class AudioManager {
     this.music.gain.value = settings.music;
   }
   setPaused(paused) {
+    this.paused = paused;
     if (this.context) {
       if (paused) this.context.suspend().catch(() => {});
       else this.context.resume().catch(() => {});
@@ -75,6 +78,7 @@ export class AudioManager {
     source.start(); source.stop(time + duration);
     this.nodes.add(source);
     source.onended = () => { this.nodes.delete(source); source.disconnect(); envelope.disconnect(); panner.disconnect(); };
+    return source;
   }
   noise(duration, gain, cutoff = 1800, pan = 0) {
     if (!this.context || this.context.state !== 'running' || this.nodes.size > 35) return;
@@ -88,6 +92,12 @@ export class AudioManager {
     source.start(time, Math.random()); source.stop(time + duration);
     this.nodes.add(source);
     source.onended = () => { this.nodes.delete(source); source.disconnect(); filter.disconnect(); envelope.disconnect(); panner.disconnect(); };
+    return source;
+  }
+  stopCue(source) {
+    if (!source) return;
+    try { source.stop(); } catch { /* Already ended. */ }
+    source.disconnect(); this.nodes.delete(source);
   }
   shot(profile = 'rifle', distance = 0, pan = 0) {
     if (typeof profile === 'boolean') profile = profile ? 'pistol' : 'rifle';

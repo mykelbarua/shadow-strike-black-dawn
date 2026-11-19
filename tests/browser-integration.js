@@ -3,6 +3,7 @@ import '../src/mobile.css';
 import '../src/ui/mission.css';
 import { Game } from '../src/core/Game.js';
 import { SAVE_VERSION } from '../src/core/SaveManager.js';
+import { moveCapsule } from '../src/world/Collision.js';
 
 const errors = [];
 window.addEventListener('error', event => errors.push(event.message));
@@ -398,6 +399,74 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runOpeningIntegration = async () => {
+  const results = [];
+  const check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON(), settings = game.settings.value;
+  const continuous = '[data-action="continue-opening"]';
+  const skip = '[data-action="skip-opening"]';
+  try {
+    resetProgress();
+    await game.startMission('underground-signal');
+    beginBriefing();
+    const live = game.flow.sequence;
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', bubbles: true }));
+    const pausedAt = live.elapsed;
+    window.advanceFrames(60);
+    check('Escape pauses the opening timeline and audio without enabling input', game.state === 'paused' && live.elapsed === pausedAt && game.audio.paused && !game.input.active);
+    game.resume();
+    check('resuming the opening preserves cinematic input gating', game.state === 'cinematic' && !game.input.active && !game.flow.openingPaused);
+    window.dispatchEvent(new Event('blur'));
+    check('focus loss pauses the cinematic', game.state === 'paused' && game.audio.paused);
+    game.resume();
+    check('fresh Level 3 includes the standalone recap', live.beats[0].speaker === 'FIELD RECORD' && live.beats.slice(0, 4).reduce((sum, beat) => sum + beat.duration, 0) === 38);
+    game.input.pressAction('forward'); window.advanceFrames(8);
+    check('movement stays locked during an opening', !game.input.active && game.elapsed === 0 && game.player.position.z === game.level.spawn.z);
+    for (const [i, beat] of live.beats.entries()) {
+      if (i === 3) check('recap includes Maya’s subtitle', game.ui.root.querySelector('[data-sequence-line]').textContent.includes('do not trust your own memories'));
+      if (i === 6) check('the manifest is visible during its shot', game.level.manifest.visible);
+      if (i === 8) {
+        live.update(1.8);
+        check('the moving train loses normal light and reveals a silhouette', game.level.train.position.z < 0 && game.level.trainLamp.material === game.level.rust && game.level.silhouette.visible);
+      }
+      live.update(beat.duration);
+    }
+    check('natural ending offers Continue with gameplay still locked', game.flow.ready && game.level.crashed && !game.input.active && !game.ui.root.querySelector(continuous).hidden);
+    game.ui.root.querySelector(continuous).click(); window.advanceFrames(1);
+    const normalSpawn = game.player.position.toArray();
+    check('Continue starts the playable crash site', game.state === 'playing' && game.input.active && game.player.model.group.visible && game.level.wreck.visible && !game.level.train.visible);
+    const wall = { x: 0, y: 0, z: -19.6 };
+    moveCapsule(wall, 4, 0, 0.32, 1.78, game.level.colliders, game.level.bounds);
+    check('the wreck wall blocks physical movement', wall.x < 1.6);
+    game.level.drawOpening(game.view.camera, 'crash', 0.3, game.settings.value, 0);
+    check('derailment animates the train toward its final tilted pose', game.level.train.visible && game.level.train.position.x < 4 && game.level.train.rotation.z < 0);
+    game.level.setPostCrash(true);
+    game.saves.setMission('broken-district', { completed: true });
+    game.applySettings({ reducedMotion: true });
+    await game.startMission('underground-signal');
+    check('completing Level 2 gives the shorter briefing', !game.mission.hasRecap);
+    beginBriefing();
+    const reduced = game.flow.sequence;
+    const origin = game.view.camera.position.toArray();
+    reduced.update(2);
+    check('reduced motion holds the camera within a shot', game.view.camera.position.toArray().every((value, i) => value === origin[i]));
+    game.ui.root.querySelector(skip).click();
+    check('skipping stops owned audio cues and leaves audio paused for the handoff', game.flow.cues.length === 0 && game.audio.paused);
+    game.ui.root.querySelector(continuous).click(); window.advanceFrames(1);
+    check('skip reaches the same crash state without changing graphics quality', game.state === 'playing' && game.level.crashed && game.level.wreck.visible && normalSpawn.every((value, i) => value === game.player.position.toArray()[i]) && game.settings.value.quality === settings.quality);
+    await game.startMission('underground-signal'); beginBriefing();
+    const abandoned = game.flow.sequence;
+    game.showMissions(); abandoned.update(100);
+    check('leaving a cinematic cancels its handoff', !abandoned.active && game.state === 'missions' && !game.level && !game.input.active);
+  } finally {
+    game.applySettings(settings);
+    game.saves.importJSON(saved);
+    await game.startMission('silent-landing'); beginBriefing(); game.menu();
+  }
+  check('opening captures no browser errors', errors.length === 0);
+  return results;
+};
+
 window.runMissionIntegration = async () => {
   const results = [];
   const check = (name, pass) => results.push({ name, pass: Boolean(pass) });
@@ -409,7 +478,10 @@ window.runMissionIntegration = async () => {
   await game.startMission('underground-signal', 'story');
   check('fresh Level 3 offers its own recap before enabling input', game.state === 'briefing' && !game.input.active && game.ui.root.textContent.includes('Orpheus Facility') && !game.ui.root.querySelector('[data-action="skip-recap"]').hidden);
   game.ui.root.querySelector('[data-action="skip-recap"]').click(); window.advanceFrames(1);
-  check('Level 3 starts independently in the C-9 entrance', game.state === 'playing' && game.mission.id === 'underground-signal' && game.level.constructor.name === 'UndergroundSignal');
+  check('skipping the recap starts the train opening with gameplay input locked', game.state === 'cinematic' && !game.input.active && game.flow.sequence.beats[0].cue === 'rain');
+  game.ui.root.querySelector('[data-action="skip-opening"]').click();
+  game.ui.root.querySelector('[data-action="continue-opening"]').click(); window.advanceFrames(1);
+  check('Level 3 starts independently at the C-9 crash site', game.state === 'playing' && game.mission.id === 'underground-signal' && game.level.crashed && game.player.position.z === game.level.spawn.z);
   check('starting Level 3 preserves both earlier mission records', JSON.stringify([game.saves.mission('silent-landing'), game.saves.mission('broken-district')]) === earlierProgress);
   const entrance = game.level.group;
   game.player.position.set(game.level.exit.x, game.level.exit.y, game.level.exit.z);
@@ -475,11 +547,14 @@ window.runUiIntegration = () => {
   return results;
 };
 
-window.runMobileIntegration = () => {
+window.runMobileIntegration = async () => {
   const results = [];
   const check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
   const originalRender = game.view.render.bind(game.view); game.view.render = () => {};
-  game.input.setTouchMode(true); game.touch.setEnabled(true); game.start(); window.advanceFrames(1);
+  game.input.setTouchMode(true); game.touch.setEnabled(true);
+  // Let an earlier desktop pointer-lock request settle before checking touch entry.
+  await new Promise(resolve => setTimeout(resolve, 0));
+  game.start(); window.advanceFrames(1);
   const el = selector => game.touch.element.querySelector(selector);
   const pointer = (selector, type, id, x = 0, y = 0) => {
     const target = el(selector), rect = target.getBoundingClientRect();
@@ -524,10 +599,15 @@ window.runMobileIntegration = () => {
   }
   const stick = game.touch.stick.getBoundingClientRect(), actions = el('.touch-actions').getBoundingClientRect();
   check('movement stick does not overlap actions', stick.right < actions.left);
-  for (const control of controls) {
-    const b = control.getBoundingClientRect(); const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
-    check(`touch control receives hits: ${control.getAttribute('aria-label')}`, hit === control || control.contains(hit));
-  }
+  // The warning stays visible for people; exclude it only from control hit tests.
+  const banner = document.querySelector('.harness-banner'), bannerDisplay = banner?.style.display;
+  if (banner) banner.style.display = 'none';
+  try {
+    for (const control of controls) {
+      const b = control.getBoundingClientRect(); const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+      check(`touch control receives hits: ${control.getAttribute('aria-label')}`, hit === control || control.contains(hit));
+    }
+  } finally { if (banner) banner.style.display = bannerDisplay; }
   game.menu(); game.view.render = originalRender; game.camera.menu(game.time, true); originalRender();
   check('mobile checks have no errors', errors.length === 0, errors.join('\n'));
   return results;

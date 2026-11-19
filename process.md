@@ -254,3 +254,25 @@ Commit: `a61afb5` — `feat(ai): topple eliminated enemies and fix(ui): repositi
 - Migrated progress to schema v2 under the existing storage key. Earlier mission records, checkpoints, ammunition, evidence, unlocks, and settings are retained. Migration backs up the original bytes before writing and validates old checkpoints through the same codec.
 - Verified `npm test` (54 passing), production build, 15 mission browser checks, and the production preview’s mission selection, recap skip, clean entry, and HTTP 200 for the new chunk. No captured errors or warnings in the production entry check.
 - This is the entrance only. The train opening and post-crash gameplay are separate steps.
+
+Commit: `32292bb` — `feat(missions): register independently playable level 3`
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 2 — The Last Train ✅
+
+**Implemented:** Metro street in rain, evacuation notices and graffiti, stairway/station, Vale passenger manifest, boarding and moving train, silhouette, emergency braking/roll, and shared post-crash handoff. Optional standalone recap is 38 seconds; previous Level 2 completion uses the short briefing. Reduced motion holds each camera shot and substitutes a static crash reveal.
+
+**Files:** `src/world/MissionSequence.js`, `UndergroundFlow.js`, `UndergroundSignal.js`, mission/Game/UI wiring, sequence-owned audio handles, and opening/sequence browser and Node tests.
+
+**Review fixes:** cinematic Escape/blur/visibility pause, cue cleanup on skip/restart/disposal, pending audio-start pause handling, wreck wall/roof collision with passable openings, and render-loop watchdog coverage for cinematics. Fixed mobile-test interference from the harness warning and pending desktop pointer lock.
+
+**Tests/result:** 57/57 Node tests; production build succeeded; all 228 sequential browser checks at 390×844 passed (18 opening + 161 other desktop/state checks + 49 touch checks), zero captured browser JavaScript errors. Earlier desktop core checks also passed. Production root UI: mission selection → Level 3 briefing → opening → Skip → Continue handoff verified.
+
+**Limitations:** The embedded browser stalls native animation frames, so natural cinematic timing, physical touch/pointer lock, visual acceptance and FPS remain manual-device checks; automated frame stepping is not an FPS result. Dialogue uses readable speaker subtitles and original procedural effects, not recorded voice acting. Later gameplay remains staged work.
+
+**Commit:** this step — `feat(level-3): add metro opening and derailment`.
+
+**Remote:** none. **Next:** Step 3 — derailment survival.
+
+**Committed locally. Nothing was pushed.**
