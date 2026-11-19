@@ -399,6 +399,51 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runSurvivalIntegration = async () => {
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON();
+  try {
+    resetProgress(); await game.startMission('underground-signal');
+    game.ui.root.querySelector('[data-action="skip-recap"]').click();
+    game.flow.skipOpening(); game.flow.continueOpening(); window.advanceFrames(1);
+    const flow = game.flow, level = game.level;
+    check('crash starts with limited pistol, blade and field equipment', game.weapons.current.definition.id === 'vesper' && game.weapons.current.ammo === 8 && game.weapons.current.reserve === 16 && game.weapons.equipped.length === 2 && flow.equipment.includes('bandage'));
+    const act = id => { flow.currentItem = flow.items.find(item => item.id === id); flow.interact(); };
+    const wall = { x: 0, y: 0, z: -19 };
+    moveCapsule(wall, 0, -2.5, 0.32, 1.78, level.colliders, level.bounds);
+    check('closed emergency hatch blocks escape', wall.z > -20);
+    act('emergency-hatch');
+    const standing = { x: 0, y: 0, z: -19 }, crouched = { ...standing };
+    moveCapsule(standing, 0, -2.5, 0.32, 1.78, level.colliders, level.bounds);
+    moveCapsule(crouched, 0, -2.5, 0.32, 1.2, level.colliders, level.bounds);
+    check('open emergency access requires crouching beneath the beam', standing.z > -20 && crouched.z < -21);
+    game.player.position.set(0, 0, -22.2); game.player.health = 100; game.player.armor = 0;
+    flow.update(0.1); const hurt = game.player.health;
+    check('live electrical strip damages a player', hurt < 100);
+    act('traction-breaker'); flow.update(2);
+    check('breaker makes the electrical strip safe', game.player.health === hurt && level.hazardStrip.material === level.teal);
+    act('injured-soldier'); const shutter = level.securityShutter.position.y;
+    act('injured-soldier'); check('soldier triggers one persistent security event', flow.flags['security-event'] && level.securityShutter.position.y === shutter);
+    act('recovery-case'); const rifle = game.weapons.current;
+    rifle.ammo = 3; act('recovery-case');
+    check('primary recovery is single-use and equips the rifle', rifle.definition.id === 'kestrel' && rifle.ammo === 3 && game.weapons.equipped.length === 3);
+    game.player.health = 40; act('field-bandage'); act('field-bandage');
+    check('bandage heals once and leaves inventory', game.player.health === 75 && !flow.equipment.includes('bandage'));
+    for (const unit of game.encounters.units) unit.enemy.damage(1000, game.player.position);
+    game.player.position.set(-5, 0, -27); game.player.damageCooldown = 0; flow.quietTime = 4;
+    flow.saveCheckpoint(); const snapshot = game.saves.mission('underground-signal').checkpoint;
+    flow.restart(); flow.restore(snapshot);
+    check('checkpoint restores recovery, power, scripted event, inventory, and ammunition', flow.stage === 2 && flow.flags['recovery-case'] && flow.flags['traction-breaker'] && flow.flags['security-event'] && !flow.equipment.includes('bandage') && game.weapons.current.ammo === 3 && !level.hatch.visible && !level.recoveryCase.visible);
+    check('restored clear service access is eligible for exit', flow.exitReady);
+    game.start();
+    check('mission restart resets survival and does not activate later guards', !flow.flags['recovery-case'] && game.weapons.current.definition.id === 'vesper' && !game.enemies.length);
+  } finally {
+    game.saves.importJSON(saved); await game.startMission('silent-landing'); beginBriefing(); game.menu();
+  }
+  check('survival captures no browser errors', errors.length === 0);
+  return results;
+};
+
 window.runOpeningIntegration = async () => {
   const results = [];
   const check = (name, pass) => results.push({ name, pass: Boolean(pass) });
@@ -484,9 +529,8 @@ window.runMissionIntegration = async () => {
   check('Level 3 starts independently at the C-9 crash site', game.state === 'playing' && game.mission.id === 'underground-signal' && game.level.crashed && game.player.position.z === game.level.spawn.z);
   check('starting Level 3 preserves both earlier mission records', JSON.stringify([game.saves.mission('silent-landing'), game.saves.mission('broken-district')]) === earlierProgress);
   const entrance = game.level.group;
-  game.player.position.set(game.level.exit.x, game.level.exit.y, game.level.exit.z);
-  game.input.pressAction('interact'); window.advanceFrames(1);
-  check('ending the preview unloads its scene without awarding mission completion', game.state === 'missions' && entrance.parent === null && !game.saves.mission('underground-signal').completed);
+  game.showMissions();
+  check('leaving the unfinished mission unloads its scene without awarding completion', game.state === 'missions' && entrance.parent === null && !game.saves.mission('underground-signal').completed);
   const firstCompleted = game.saves.value.missions['silent-landing'].completed;
   await game.startMission('broken-district', 'story');
   check('fresh Level 2 shows the skippable recap', game.state === 'briefing' && !game.ui.root.querySelector('[data-action="skip-recap"]').hidden && game.ui.root.querySelector('[data-briefing-kicker]').textContent.includes('PREVIOUSLY'));

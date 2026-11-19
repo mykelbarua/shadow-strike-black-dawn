@@ -276,3 +276,15 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 **Remote:** none. **Next:** Step 3 — derailment survival.
 
 **Committed locally. Nothing was pushed.**
+
+## Level 3 Step 3 — The Derailment ✅
+
+**Implemented/files:** `UndergroundSurvival.js` defines stable objectives, items, hazard bounds, and idempotent transitions. `UndergroundSignal.js` adds the damaged carriage escape hatch and crouch beam, traction strip/breaker with a safe side walkway, injured soldier, security shutter event, recovery case and field dressing. `UndergroundFlow.js` owns pistol/blade start (8 + 16 pistol rounds), flashlight, bandage and damaged radio, two staged security units, one-time recovery (AR-4 with 24 + 45 rounds), equipment serialization and safe checkpoint restoration. `Game.js` resets the flow before repopulating encounters so later-stage units cannot activate during restart.
+
+**Tests/result:** 61/61 Node tests; production build succeeded; 240/240 sequential browser checks at 390×844, including 12 new survival checks covering hatch/crouch clearance, live/safe power, one-shot events and supplies, primary recovery, full checkpoint restore, and restart; zero captured JavaScript errors.
+
+**Limitations:** The security event uses authored shutter/light/dialogue cues; characters remain procedural. Platform Zero and later mission sections are the next steps. Real-device feel and visual acceptance remain unmeasured in this embedded browser.
+
+**Commit:** this step — `feat(level-3): implement derailment survival section`. **Remote:** none. **Next:** Step 4 — Platform Zero.
+
+**Committed locally. Nothing was pushed.**

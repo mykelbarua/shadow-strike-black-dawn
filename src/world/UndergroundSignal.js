@@ -1,6 +1,7 @@
 import { Level } from './Level.js';
 import { UndergroundFlow } from './UndergroundFlow.js';
 import * as THREE from 'three';
+import { CharacterModel } from '../rendering/CharacterModel.js';
 
 const SHOTS = {
   street: { position: [7, 7, 34], target: [0, 5, 24], move: [-1.4, 0, -1.6] },
@@ -20,16 +21,20 @@ export class UndergroundSignal extends Level {
       hemisphere: 1.1, exposure: 0.9,
     };
     this.spawn = { x: 0, y: 0, z: -14 };
-    this.exit = { x: 0, y: 0, z: -26 };
+    this.exit = { x: 0, y: 0, z: -29 };
     this.bounds = { minX: -16, maxX: 16, minZ: -30, maxZ: 38 };
     this.walkSurfaces = [
       { id: 'platform', minX: -12, maxX: 12, minZ: -30, maxZ: 12, y: 0, layer: 'platform' },
       { id: 'stairs', minX: -3, maxX: 3, minZ: 12, maxZ: 28, ramp: { axis: 'z', start: 12, end: 28, from: 0, to: 4 }, layer: 'entrance' },
       { id: 'street', minX: -15, maxX: 15, minZ: 28, maxZ: 38, y: 4, layer: 'street' },
     ];
-    this.enemySpawns = [];
+    this.enemySpawns = [
+      { id: 'crash-security-a', archetype: 'rifle', stage: 1, trigger: 11, x: 6, y: 0, z: -25, route: [{ x: 6, z: -25 }, { x: 5, z: -28 }] },
+      { id: 'crash-security-b', archetype: 'assault', stage: 1, trigger: 9, x: 7, y: 0, z: -28, route: [{ x: 7, z: -28 }, { x: 8, z: -24 }] },
+    ];
     this.buildStation();
     this.buildTrain();
+    this.buildSurvival();
     this.buildWeather();
     this.rain.position.set(0, 4, 28);
     this.rain.scale.set(0.42, 0.7, 0.22);
@@ -167,5 +172,43 @@ export class UndergroundSignal extends Level {
     this.rain.geometry.attributes.position.needsUpdate = true;
   }
 
-  update() {}
+  buildSurvival() {
+    this.box(0, 1.9, -20, 3.1, 1.1, 0.55, this.rust, true);
+    for (const x of [-1.9, 1.9]) this.box(x, 1, -20, 0.5, 2, 0.65, this.steel, true);
+    this.hatch = this.box(0, 0.7, -20.2, 3.1, 1.4, 0.2, this.steel, true);
+    this.hatchCollider = this.colliders[this.colliders.length - 1];
+    this.label('EMERGENCY / RELEASE THEN CROUCH', 0, 2.9, -19.65, 5.3, 0.42, '#eadcb3');
+    this.hazardStrip = this.box(0, 0.055, -22.4, 6.4, 0.08, 1.8, this.lamp);
+    this.box(-5, 0.9, -19.5, 0.8, 1.8, 0.6, this.teal);
+    this.label('TRACTION POWER / ISOLATE', -5, 2.1, -19.1, 4, 0.4, '#eadcb3');
+    this.label('LIVE RAIL / USE SIDE WALKWAY', 0, 2.6, -21.3, 6, 0.45, '#f1b478');
+    this.label('SERVICE ACCESS / 04', 0, 2.8, -28.7, 5.5, 0.5, '#9dc7cb');
+    this.recoveryCase = this.box(-5, 0.35, -27, 1.5, 0.7, 0.8, this.teal);
+    this.label('AR-4 / FIELD RECOVERY', -5, 1.3, -26.5, 3, 0.35);
+    this.box(2.8, 0.25, -14, 0.45, 0.5, 0.3, this.black);
+    this.box(5, 0.3, -18.5, 0.45, 0.6, 0.45, this.white);
+    this.soldier = new CharacterModel(); this.soldier.group.position.set(-6, 0, -24);
+    this.soldier.rig.rotation.x = 1.15; this.soldier.group.rotation.y = 0.3;
+    this.group.add(this.soldier.group);
+    this.securityShutter = this.box(9, 1.3, -26, 0.2, 2.6, 4, this.rust);
+    this.securityLamp = this.box(8.8, 2.6, -26, 0.2, 0.16, 0.4, this.cyan);
+  }
+
+  syncSurvival(flags) {
+    const open = Boolean(flags['emergency-hatch']);
+    this.hatch.visible = !open;
+    this.colliders = this.colliders.filter(box => box !== this.hatchCollider);
+    if (!open) this.colliders.push(this.hatchCollider);
+    this.hazardStrip.material = flags['traction-breaker'] ? this.teal : this.lamp;
+    this.recoveryCase.visible = !flags['recovery-case'];
+    this.securityShutter.position.y = flags['security-event'] ? 4 : 1.3;
+    this.securityLamp.material = flags['security-event'] ? this.lamp : this.cyan;
+  }
+
+  update(dt, time, quality) {
+    if (this.crashed && this.hazardStrip.material === this.lamp) this.hazardStrip.visible = quality === 'low' || Math.sin(time * 3) > -0.65;
+    else this.hazardStrip.visible = true;
+  }
+
+  dispose() { this.soldier?.dispose(); super.dispose(); }
 }

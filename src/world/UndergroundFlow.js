@@ -1,10 +1,14 @@
 import { MissionFlow } from './MissionFlow.js';
 import { MissionSequence, signalOpening } from './MissionSequence.js';
+import { CRASH_ITEMS, CRASH_STAGES, crashLoadout, insideTractionHazard, applyCrashInteraction } from './UndergroundSurvival.js';
+import { hasLineOfSight, overlaps } from './Collision.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
     super(game);
     this.cues = [];
+    this.stages = CRASH_STAGES;
+    this.items = CRASH_ITEMS.map(item => ({ ...item }));
     this.openingKey = event => {
       if (event.code === 'Escape' && game.state === 'cinematic') {
         event.preventDefault(); game.pause();
@@ -23,6 +27,21 @@ export class UndergroundFlow extends MissionFlow {
     this.sequence?.cancel(); this.stopCues();
     this.ready = false; this.openingPaused = false;
     this.game.level.setPostCrash(true);
+    this.game.level.syncSurvival(this.flags);
+    this.hazardCooldown = 0;
+    this.equipment = ['flashlight', 'bandage', 'damaged-radio']; this.battery = 100;
+  }
+
+  prepareLoadout(restoring = false) {
+    const g = this.game, ids = crashLoadout(this.flags['recovery-case']);
+    g.weapons.equipped = ids.map(id => g.weapons.states.findIndex(state => state.definition.id === id));
+    g.weapons.slot = 0;
+    g.player.model.setWeapon(g.weapons.current.definition.kind);
+    if (!restoring) {
+      const pistol = g.weapons.states.find(state => state.definition.id === 'vesper');
+      pistol.ammo = 8; pistol.reserve = 16; g.player.armor = 20;
+      for (const state of g.weapons.states) if (!ids.includes(state.definition.id)) { state.ammo = 0; state.reserve = 0; }
+    }
   }
 
   beginOpening(withRecap) {
@@ -100,23 +119,81 @@ export class UndergroundFlow extends MissionFlow {
     window.removeEventListener('keydown', this.openingKey);
     super.dispose();
   }
-  get exitReady() { return true; }
+  get exitReady() { return this.stage >= 2 && this.game.encounters.stageClear(1); }
 
   get target() {
-    return { ...this.game.level.exit, label: 'Reach the C-9 service access' };
+    const stage = this.stages[Math.min(this.stage, this.stages.length - 1)];
+    return { ...stage, label: stage.objective };
   }
 
   interact() {
-    if (!this.game.nearExit) return;
-    this.game.showMissions();
-    this.game.ui.showToast('C-9 entrance preview complete.');
+    const g = this.game, item = this.currentItem;
+    if (!item && g.nearExit) {
+      if (!this.exitReady) { g.ui.showToast('Recover the primary weapon and secure the service access first.'); return; }
+      g.showMissions(); g.ui.showToast('Derailment section complete. Platform Zero continues in the next build.'); return;
+    }
+    if (!item || !applyCrashInteraction(this, item.id)) return;
+    if (item.type === 'radio') g.ui.radio('VALE: Radio damaged. Maya’s last packet is cached: follow service access to Platform Zero.', 8);
+    if (item.type === 'hatch') g.ui.showToast(`Access released. ${g.input.bindingLabel('crouch')} to crouch beneath the beam.`, 5);
+    if (item.type === 'breaker') g.ui.showToast('Traction power isolated. The amber rail strip is safe.');
+    if (item.type === 'soldier') {
+      g.ui.radio('TRANSIT SOLDIER: They transferred patients through Platform Zero. My patrol is conditioned. Take the case. Stay clear of the security shutter.', 10);
+      this.pendingCheckpoint = true;
+    }
+    if (item.type === 'weapon') {
+      const rifle = g.weapons.states.find(state => state.definition.id === 'kestrel');
+      rifle.ammo = 24; rifle.reserve = 45;
+      this.prepareLoadout(true); this.pendingCheckpoint = true;
+      g.ui.showToast('Kestrel AR-4 recovered. Regroup when the area is quiet.');
+    }
+    if (item.type === 'bandage') {
+      g.player.health = Math.min(100, g.player.health + 35);
+      this.equipment = this.equipment.filter(id => id !== 'bandage');
+      g.ui.showToast('Field bandage applied.');
+    }
+    g.level.syncSurvival(this.flags); g.map.routeTimer = 0;
+  }
+
+  snapshot() { return { ...super.snapshot(), version: 2, equipment: [...this.equipment], battery: this.battery }; }
+
+  restore(snapshot) {
+    const g = this.game;
+    // Validate against the restored door state before mutating the mission.
+    const boxes = g.level.colliders.filter(box => box !== g.level.hatchCollider);
+    if (!snapshot.flags['emergency-hatch']) boxes.push(g.level.hatchCollider);
+    if (boxes.some(box => overlaps(snapshot.player, 0.3, 1.78, box))) throw new Error('Checkpoint intersects crash geometry.');
+    g.level.syncSurvival(snapshot.flags);
+    super.restore(snapshot);
+    this.equipment = [...snapshot.equipment]; this.battery = snapshot.battery;
+    this.prepareLoadout(true); this.quietTime = 0; this.pendingCheckpoint = false;
+  }
+
+  safeToSave() {
+    return this.flags['recovery-case'] && this.game.encounters.stageClear(1) && !insideTractionHazard(this.game.player.position, this.flags['traction-breaker']) && super.safeToSave();
   }
 
   update(dt) {
-    const { game } = this;
-    super.update(dt);
-    if (game.state !== 'playing') return;
-    const key = game.input.touchMode ? 'TAP INTERACT' : `[ ${game.input.bindingLabel('interact')} ]`;
-    this.prompt = game.nearExit ? `${key} End entrance preview` : '';
+    const g = this.game, p = g.player;
+    if (!p) return;
+    this.quietTime = p.damageCooldown > 0 ? 0 : this.quietTime + dt;
+    if (g.input.consumeAction('flashlight')) this.light.visible = !this.light.visible;
+    this.light.position.copy(p.eye); this.light.target.position.copy(p.eye).addScaledVector(g.camera.forward, 20);
+    this.hazardCooldown = Math.max(0, this.hazardCooldown - dt);
+    if (insideTractionHazard(p.position, this.flags['traction-breaker']) && this.hazardCooldown === 0) {
+      p.takeDamage(14); g.ui.damage(); g.audio.hurt(); this.hazardCooldown = 1.2;
+      g.ui.showToast('Live traction rail. Use the side walkway or isolate power.');
+    }
+    this.currentItem = null; let closest = 2.4;
+    for (const item of this.items) {
+      if (this.flags[item.id]) continue;
+      const distance = Math.hypot(p.position.x - item.x, p.position.z - item.z, p.position.y - item.y);
+      if (distance < 9 && !this.discovered.some(entry => entry.id === item.id)) this.discovered.push({ id: item.id, type: item.type === 'weapon' || item.type === 'bandage' ? 'supply' : 'evidence', x: item.x, y: item.y, z: item.z });
+      if (distance < closest && hasLineOfSight(p.eye, { x: item.x, y: item.y + 0.8, z: item.z }, g.level.colliders)) { closest = distance; this.currentItem = item; }
+    }
+    const key = g.input.touchMode ? 'TAP INTERACT' : `[ ${g.input.bindingLabel('interact')} ]`;
+    this.prompt = this.currentItem ? `${key} ${this.currentItem.label}` : g.nearExit ? `${key} ${this.exitReady ? 'Regroup at service access' : 'Recovery and security clearance required'}` : '';
+    if (g.input.consumeAction('interact')) this.interact();
+    if (g.state !== 'playing') return;
+    if (this.pendingCheckpoint && this.safeToSave()) { this.saveCheckpoint(); this.pendingCheckpoint = false; }
   }
 }

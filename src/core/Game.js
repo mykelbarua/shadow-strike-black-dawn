@@ -143,11 +143,13 @@ export class Game {
   }
   resetMission() {
     this.player.reset(); this.camera.reset(); this.weapons.reset(); this.effects.reset();
-    this.encounters.resetAll(); this.level.exitMarker.visible = false;
     this.flow?.restart();
+    this.encounters.stage = this.flow?.stage || 0;
+    this.encounters.resetAll(); this.level.exitMarker.visible = false;
     this.elapsed = 0; this.stepTimer = 0;
     const tuning = DIFFICULTIES[this.difficulty] || DIFFICULTIES.normal;
     for (const weapon of this.weapons.states) weapon.reserve = Math.round(weapon.definition.reserve * tuning.reserveScale);
+    this.flow?.prepareLoadout?.();
   }
   enterMission() {
     this.resume();
