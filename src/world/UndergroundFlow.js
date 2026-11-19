@@ -53,7 +53,7 @@ export class UndergroundFlow extends MissionFlow {
     if (this.gear) this.gear = new TacticalGear(this);
     for (const subject of this.game.level.subjects) subject.reset();
     this.game.level.kade.reset();
-    this.turretTimer = 2;
+    this.turretTimer = 2; this.ambientTimer = 3;
   }
 
   prepareLoadout(restoring = false) {
@@ -395,7 +395,10 @@ export class UndergroundFlow extends MissionFlow {
   update(dt) {
     const g = this.game, p = g.player;
     if (!p) return;
+    g.level.runtimeSettings = g.settings.value; g.level.listenerPosition = p.position;
     this.gear.update(dt);
+    this.ambientTimer -= dt;
+    if (this.ambientTimer <= 0) { this.ambientTimer = 6; g.audio.tone(this.stage >= 6 ? 92 : 58, 1.2, .018, 'sine', 44, Math.sin(g.time) * .5); }
     if (this.stage === 8 && this.flags['boss-unlocked'] && p.position.z < -279) {
       this.stage = 9;
       g.ui.radio('KADE: Your choices are a useful fiction. VALE: Then I will make another. Use marked arena controls; muzzle and sound identify the real Kade.', 9);

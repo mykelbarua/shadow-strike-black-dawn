@@ -97,7 +97,7 @@ export class Game {
   }
   unloadMission() {
     this.map?.clear(); this.mission?.dispose();
-    this.input.active = false; this.input.unlock(); this.effects.reset(); this.audio.setPaused(true);
+    this.input.active = false; this.input.unlock(); this.effects.reset(); this.audio.stopTransient(); this.audio.setPaused(true);
     this.encounters?.dispose(); this.encounters = null; this.enemies = [];
     this.player?.dispose(); this.player = null;
     this.level?.dispose(); this.level = null;
@@ -162,7 +162,7 @@ export class Game {
     this.input.reset(); this.input.active = true; this.input.lock();
     this.audio.start().then(() => { if (!this.audio.available) this.ui.showToast('Audio unavailable. Visual combat cues remain active.'); });
     this.audio.setPaused(false);
-    this.audio.setAmbience(this.mission.id === 'broken-district' ? 'district' : 'harbor');
+    this.audio.setAmbience(this.mission.id === 'underground-signal' ? 'underground' : this.mission.id === 'broken-district' ? 'district' : 'harbor');
   }
   pause() {
     if (this.ui.modalOpen) return;

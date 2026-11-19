@@ -400,6 +400,23 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runUndergroundPolishIntegration = async () => {
+  const results=[],check=(name,pass)=>results.push({name,pass:Boolean(pass)}),saved=game.saves.exportJSON(),settings={...game.settings.value};
+  try{
+    resetProgress();await game.startMission('underground-signal');beginBriefing();game.flow.skipOpening();game.flow.continueOpening();
+    const level=game.level;
+    game.applySettings({quality:'low',reducedMotion:true,darkness:1.5,cameraShake:0,subtitleScale:1.6});window.advanceFrames(2);
+    check('Low disables steam and wet reflection approximations',level.steam.every(entry=>!entry.mesh.visible)&&level.wetPatches.every(mesh=>!mesh.visible));
+    check('darkness and subtitle preferences apply',Math.abs(game.view.renderer.toneMappingExposure-1.35)<.001&&game.ui.root.style.getPropertyValue('--subtitle-scale')==='1.6');
+    check('underground audio profile suppresses exterior rain',game.audio.ambience==='underground');
+    const count=level.group.children.length;
+    for(let i=0;i<5;i++)game.start();
+    check('restarts keep bounded mission scene resources',level.group.children.length===count&&level.steam.length===18&&level.emergencyLights.length===9);
+    game.showMissions();check('mission effects dispose on exit',level.group.parent===null);
+  }finally{game.applySettings(settings);game.saves.importJSON(saved);await game.startMission('silent-landing');beginBriefing();game.menu();}
+  check('polish captures no errors',errors.length===0);return results;
+};
+
 window.runEndingIntegration = async () => {
   const results=[],check=(name,pass)=>results.push({name,pass:Boolean(pass)}),saved=game.saves.exportJSON();
   try{

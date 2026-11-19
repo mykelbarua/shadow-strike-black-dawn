@@ -61,7 +61,7 @@ export class AudioManager {
   setAmbience(profile = 'harbor') {
     this.ambience = profile;
     if (!this.context) return;
-    const levels = profile === 'district' ? { rain: 0.04, wind: 0.1 } : { rain: 0.13, wind: 0 };
+    const levels = profile === 'underground' ? { rain: 0, wind: .065 } : profile === 'district' ? { rain: 0.04, wind: 0.1 } : { rain: 0.13, wind: 0 };
     this.rainGain.gain.setTargetAtTime(levels.rain, this.context.currentTime, 0.3);
     if (this.windGain) this.windGain.gain.setTargetAtTime(levels.wind, this.context.currentTime, 0.3);
   }
@@ -93,6 +93,9 @@ export class AudioManager {
     this.nodes.add(source);
     source.onended = () => { this.nodes.delete(source); source.disconnect(); filter.disconnect(); envelope.disconnect(); panner.disconnect(); };
     return source;
+  }
+  stopTransient() {
+    for (const source of this.nodes) if (source.onended) this.stopCue(source);
   }
   stopCue(source) {
     if (!source) return;

@@ -12,6 +12,7 @@ import { buildFalseMaya } from './FalseMaya.js';
 import { buildKadeArena } from './WardenKade.js';
 import { buildFinalRelay, syncFinalRelay } from './FinalRelay.js';
 import { buildEnding } from './UndergroundEnding.js';
+import { buildUndergroundEffects, updateUndergroundEffects } from './UndergroundAtmosphere.js';
 
 const SHOTS = {
   street: { position: [7, 7, 34], target: [0, 5, 24], move: [-1.4, 0, -1.6] },
@@ -63,6 +64,7 @@ export class UndergroundSignal extends Level {
     this.rain.position.set(0, 4, 28);
     this.rain.scale.set(0.42, 0.7, 0.22);
     this.rain.visible = false;
+    buildUndergroundEffects(this);
   }
 
   createFlow(game) { return new UndergroundFlow(game); }
@@ -233,8 +235,9 @@ export class UndergroundSignal extends Level {
   }
 
   update(dt, time, quality) {
+    updateUndergroundEffects(this, dt, time, quality, this.runtimeSettings || {}, this.listenerPosition);
     this.echoGas.material = gasActive(time) ? this.lamp : this.teal;
-    for (const ring of this.relayRings) { ring.visible = quality !== 'low' || ring === this.relayRings[0]; ring.rotation.y += dt * .15; }
+    for (const ring of this.relayRings) { ring.visible = quality !== 'low' || ring === this.relayRings[0]; if (!this.runtimeSettings?.reducedMotion) ring.rotation.y += dt * .15; }
     if (this.crashed && this.hazardStrip.material === this.lamp) this.hazardStrip.visible = quality === 'low' || Math.sin(time * 3) > -0.65;
     else this.hazardStrip.visible = true;
   }

@@ -62,7 +62,7 @@ export class Renderer {
     this.moon.target.position.set(...(config.sun?.target ?? [0, 0, -3]));
     const hemi = scene.children.find(child => child.isHemisphereLight);
     if (hemi && config.hemisphere) hemi.intensity = config.hemisphere;
-    this.renderer.toneMappingExposure = config.exposure ?? 1.3;
+    this.renderer.toneMappingExposure = (config.exposure ?? 1.3) * (this.settings.darkness ?? 1);
     this.renderer.shadowMap.needsUpdate = true;
   }
   resize() {

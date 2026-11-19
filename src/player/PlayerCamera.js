@@ -26,7 +26,7 @@ export class PlayerCamera {
     if (input.consumeAction ? input.consumeAction('view') : input.consume?.('KeyV')) this.firstPerson = !this.firstPerson;
     if (input.consumeAction ? input.consumeAction('shoulder') : input.consume?.('KeyQ')) this.shoulder *= -1;
     this.recoil *= Math.exp(-9 * dt);
-    const pitch = this.pitch + (settings.reducedMotion ? this.recoil * 0.35 : this.recoil);
+    const pitch = this.pitch + (settings.reducedMotion ? this.recoil * 0.35 : this.recoil) * (settings.cameraShake ?? 1);
     this.forward.set(-Math.sin(this.yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(this.yaw) * Math.cos(pitch));
     this.right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     this.target.copy(player.position); this.target.y += player.crouched ? 1.05 : 1.55;

@@ -417,6 +417,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** The Iron Harbor reveal is authored dialogue/title treatment, not a playable Level 4. Elevator camera is static and reduced-motion safe. Visual acceptance, physical-device pacing and FPS remain outstanding.
 
-**Commit:** this step — `feat(level-3): add ending and mission results`. **Remote:** none. **Next:** Step 15 — polish/accessibility.
+**Commit:** `3818300` — `feat(level-3): add ending and mission results`. **Remote:** none. **Next:** Step 15 — polish/accessibility.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 15 — Graphics, Audio and Accessibility ✅
+
+**Implemented/files:** `UndergroundAtmosphere.js` adds 18 bounded steam planes, nine proximity-limited emergency lights and wet-surface approximations. Low disables steam/wet approximations; reduced motion holds steam and relay rings. Added darkness-visibility and camera-shake controls, underground ambience, local procedural tones and transient-audio cleanup on unload. Gear/flashlight appear in remapping and manual labels.
+
+**Tests/result:** 80/80 Node tests; production build; 370/370 sequential phone-size browser checks passed, zero captured errors. Six polish checks cover Low, visibility/subtitle preferences, underground audio, bounded scene-child counts across five restarts and scene teardown.
+
+**Limitations:** Scene counts are allocation checks, not an FPS or GPU-memory benchmark. Physical-device visual acceptance, natural frame timing and 60 FPS Medium / 30 FPS Low targets remain unverified. Wet surfaces are approximations, not real-time reflections. No recorded dialogue or full spatial-audio mix.
+
+**Commit:** this step — `feat(graphics): polish underground signal atmosphere`. **Remote:** none. **Next:** Step 16 — integration regression.
 
 **Committed locally. Nothing was pushed.**
