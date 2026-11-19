@@ -393,6 +393,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** Boss attacks use a bounded telegraphed line-of-sight cycle; the drone and decoys are stylized supporting visuals. Environmental counter checks reset cooldown directly to isolate progression; sustained natural combat balance and physical-device feel remain unmeasured.
 
-**Commit:** this step — `feat(boss): add warden kade tactical encounter`. **Remote:** none. **Next:** Step 13 — final relay.
+**Commit:** `7fae493` — `feat(boss): add warden kade tactical encounter`. **Remote:** none. **Next:** Step 13 — final relay.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 13 — Final Relay ✅
+
+**Implemented/files:** `FinalRelay.js` builds the final console and defines confirmed Destroy / Copy and Disable / Redirect outcomes plus explicit Iron Harbor carryover flags. Flow saves the canonical choice immediately, applies the matching core state, awards the relay reward once, and retains the outcome across replay and old-checkpoint restore.
+
+**Tests/result:** 79/79 Node tests; production build; 355/355 sequential phone-size browser checks passed, zero captured errors. Ten relay checks cover all outcomes, confirmation, immediate carryover, old-checkpoint replay, immutable choice and no duplicate score reward.
+
+**Limitations:** Iron Harbor gameplay is intentionally outside scope; only its carryover state is prepared. Visual acceptance and physical-device pacing remain unverified.
+
+**Commit:** this step — `feat(story): add level-3 relay decision`. **Remote:** none. **Next:** Step 14 — ending and report.
 
 **Committed locally. Nothing was pushed.**

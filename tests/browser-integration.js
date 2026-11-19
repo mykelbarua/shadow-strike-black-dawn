@@ -400,6 +400,24 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runRelayIntegration = async () => {
+  const results=[],check=(name,pass)=>results.push({name,pass:Boolean(pass)}),saved=game.saves.exportJSON();
+  try{
+    for(const id of ['relay-destroy','relay-copy-disable','relay-redirect']){
+      resetProgress();await game.startMission('underground-signal');beginBriefing();game.flow.skipOpening();game.flow.continueOpening();
+      const f=game.flow;f.flags['kade-defeated']=true;f.stage=10;game.player.position.set(0,-3,-336);
+      const before=f.snapshot();f.offerRelay();
+      const choose=()=>f.decision.element.querySelector(`[data-choice="${id}"]`);
+      choose().click();check(`${id}: initial selection does not commit`,!game.saves.mission('underground-signal').choices[id]);choose().click();
+      const score=game.saves.mission('underground-signal').score;
+      check(`${id}: canonical outcome and carryover persist immediately`,game.saves.mission('underground-signal').choices[id]&&game.saves.mission('underground-signal').choices['iron-harbor-ready']);
+      f.restart();f.restore(before);f.commitRelayDecision('relay-redirect');f.commitRelayDecision(id);
+      check(`${id}: old checkpoint cannot replace choice or duplicate reward`,game.saves.mission('underground-signal').choices[id]&&game.saves.mission('underground-signal').score===score);
+    }
+  }finally{game.saves.importJSON(saved);await game.startMission('silent-landing');beginBriefing();game.menu();}
+  check('relay captures no errors',errors.length===0);return results;
+};
+
 window.runKadeIntegration = async () => {
   const results=[],check=(name,pass)=>results.push({name,pass:Boolean(pass)}),saved=game.saves.exportJSON();
   try {

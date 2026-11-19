@@ -12,6 +12,7 @@ import { SIGNAL_STAGE, SIGNAL_ITEMS, collectFragment } from './SignalChamber.js'
 import { BREACH_STAGE, BREACH_ITEMS, disableNode, nodesComplete } from './ContainmentBreach.js';
 import { FALSE_MAYA_STAGE, FALSE_MAYA_ITEM, FALSE_MAYA_BEATS, recordRevelation, drawFalseMaya } from './FalseMaya.js';
 import { KADE_STAGE, KADE_ITEMS, KADE_PHASES } from './WardenKade.js';
+import { RELAY_STAGE, RELAY_ITEM, RELAY_OPTIONS, relayOutcome, commitRelay } from './FinalRelay.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
@@ -23,8 +24,8 @@ export class UndergroundFlow extends MissionFlow {
       { id: 'shelter-kit', type: 'kit', label: 'Collect optional tactical kit and filter mask', x: 6, y: -3, z: -151 },
       { id: 'battery-crate', type: 'battery', label: 'Replace flashlight battery', x: -5, y: -3, z: -147 },
     ];
-    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE, SIGNAL_STAGE, BREACH_STAGE, FALSE_MAYA_STAGE, KADE_STAGE];
-    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...BREACH_ITEMS, FALSE_MAYA_ITEM, ...KADE_ITEMS, ...this.itemsGear].map(item => ({ ...item }));
+    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE, SIGNAL_STAGE, BREACH_STAGE, FALSE_MAYA_STAGE, KADE_STAGE, RELAY_STAGE];
+    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...BREACH_ITEMS, FALSE_MAYA_ITEM, ...KADE_ITEMS, RELAY_ITEM, ...this.itemsGear].map(item => ({ ...item }));
     this.openingKey = event => {
       if (event.code === 'Escape' && game.state === 'cinematic') {
         event.preventDefault(); game.pause();
@@ -170,6 +171,7 @@ export class UndergroundFlow extends MissionFlow {
       return;
     }
     if (!item) return;
+    if (item.type === 'final-relay') { this.offerRelay(); return; }
     if (item.type === 'kade-panel') {
       if (this.stage === 9 && g.level.kade.counter(item.phase)) {
         g.ui.showToast(`Counter successful. ${KADE_PHASES[g.level.kade.phase]} / ${g.level.kade.health} armor integrity. Controls recharge in 5s.`);
@@ -250,6 +252,25 @@ export class UndergroundFlow extends MissionFlow {
     }
     g.level.syncSurvival(this.flags);
     refreshUndergroundNavigation(g);
+  }
+
+  offerRelay() {
+    const g = this.game;
+    if (!this.flags['kade-defeated']) { g.ui.showToast('Kade still controls the relay.'); return; }
+    const outcome = relayOutcome(g.saves.mission(g.mission.id).choices);
+    if (outcome) { this.stage = 11; g.ui.radio(`RELAY OUTCOME RETAINED: ${outcome.label}. Iron Harbor data remains committed.`, 8); return; }
+    this.decision.open('THE FINAL RELAY', 'One outcome will be retained for Iron Harbor. Review the consequence, then confirm.', RELAY_OPTIONS, id => this.commitRelayDecision(id));
+  }
+
+  commitRelayDecision(id) {
+    const g = this.game, record = g.saves.mission(g.mission.id);
+    const choices = commitRelay(record.choices, id);
+    if (!choices || !this.flags['kade-defeated']) return false;
+    g.saves.setMission(g.mission.id, { choices, score: record.score + 500 });
+    Object.assign(this.flags, choices); this.stage = 11; this.pendingCheckpoint = true;
+    g.level.syncSurvival(this.flags);
+    g.ui.radio(`RELAY COMMITTED: ${relayOutcome(choices).label}. The subjects are disconnected. Iron Harbor carryover recorded.`, 10);
+    return true;
   }
 
   offerGear() {

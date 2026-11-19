@@ -10,6 +10,7 @@ import { buildSignalChamber } from './SignalChamber.js';
 import { buildContainment, syncContainment, BREACH_ROSTER } from './ContainmentBreach.js';
 import { buildFalseMaya } from './FalseMaya.js';
 import { buildKadeArena } from './WardenKade.js';
+import { buildFinalRelay, syncFinalRelay } from './FinalRelay.js';
 
 const SHOTS = {
   street: { position: [7, 7, 34], target: [0, 5, 24], move: [-1.4, 0, -1.6] },
@@ -51,6 +52,7 @@ export class UndergroundSignal extends Level {
     buildContainment(this);
     buildFalseMaya(this);
     buildKadeArena(this);
+    buildFinalRelay(this);
     this.optionalAccess = this.box(5, -1.5, -158, 1.5, 3, .2, this.rust);
     this.label('OPTIONAL SUPPLY / ACCESS CHARGE', 5, .2, -157.8, 6, .4);
     this.flareLight = new THREE.PointLight('#ffb66c', 90, 18); this.flareLight.visible = false; this.group.add(this.flareLight);
@@ -223,7 +225,7 @@ export class UndergroundSignal extends Level {
     this.recoveryCase.visible = !flags['recovery-case'];
     this.securityShutter.position.y = flags['security-event'] ? 4 : 1.3;
     this.securityLamp.material = flags['security-event'] ? this.lamp : this.cyan;
-    syncPlatform(this, flags); syncContainment(this, flags);
+    syncPlatform(this, flags); syncContainment(this, flags); syncFinalRelay(this, flags);
     this.optionalAccess.visible = !flags['service-charge-used'];
     for (const model of this.survivors) model.group.visible = !flags['survivors-surface'];
   }
