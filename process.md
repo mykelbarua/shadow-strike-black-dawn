@@ -333,6 +333,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** Surface escape is represented by route instructions, saved outcome and departure; no escort mission. Characters are procedural. Physical-device and visual acceptance remain unverified.
 
-**Commit:** this step — `feat(story): add level-3 survivors and branching choice`. **Remote:** none. **Next:** Step 8 — gear and hazards.
+**Commit:** `18d3dfe` — `feat(story): add level-3 survivors and branching choice`. **Remote:** none. **Next:** Step 8 — gear and hazards.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 8 — Gear and Hazards ✅
+
+**Implemented/files:** `TacticalGear.js` defines finite thermal/sensor scans, EMP, jammer, stun, flare and optional service charge, target checks, capacities, cooldowns and checkpoint tokens. Shelter supplies add the optional kit/mask and battery replacement. Flashlight drains to a usable dim emergency light. G and touch GEAR open a confirmed equipment menu. Jammer limits communications, EMP suppresses the nearby spotting drone, stun freezes eligible targets, flare provides local light and service charge opens an optional supply. Shared bindings and enemy reset include the new actions/stun state.
+
+**Tests/result:** 72/72 Node tests; production build; 300/300 sequential phone-size browser checks, including eight gear checks, all passed with zero captured errors. Covered emergency light, invalid target non-consumption, cooldown, one-time optional access, timed effects, battery/charge/cooldown restore and menu availability.
+
+**Limitations:** Thermal/sensor scans provide bounded contact readouts and existing local tags, not a full-screen thermal shader. Active timed effects end on checkpoint reload; spent charges and remaining cooldown persist. Optional kit is not needed for authored routes. Visual and physical-device acceptance remain outstanding.
+
+**Commit:** this step — `feat(equipment): add underground tactical gear and hazards`. **Remote:** none. **Next:** Step 9 — Signal Chamber.
 
 **Committed locally. Nothing was pushed.**

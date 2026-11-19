@@ -21,7 +21,7 @@ export class Enemy {
     this.fireTimer = this.archetype.fireInterval[0] + (this.index % 5) * 0.12;
     this.pathTimer = 0; this.path = [];
     this.coverTimer = 0; this.cover = null; this.deadTime = 0; this.speed = 0;
-    this.grenadeTimer = 0; this.grenadeTelegraph = 0; this.glinted = false;
+    this.grenadeTimer = 0; this.grenadeTelegraph = 0; this.glinted = false; this.stunRemaining = 0; this.visibilityScale = 1;
     this.lastKnown = { x: this.position.x, y: this.position.y, z: this.position.z };
     this.model.rig.position.y = 0;
     this.model.rig.rotation.set(0, 0, 0);
@@ -58,6 +58,7 @@ export class Enemy {
       this.model.arms[1].rotation.z = 0.45 * fall;
       return;
     }
+    if (this.stunRemaining > 0) { this.stunRemaining = Math.max(0, this.stunRemaining - dt); this.state = 'stunned'; this.speed = 0; return; }
     this.grenadeTimer = Math.max(0, this.grenadeTimer - dt);
     this.eye.copy(this.position); this.eye.y += 1.6;
     this.targetEye.copy(player.position); this.targetEye.y += player.crouched ? 0.95 : 1.35;

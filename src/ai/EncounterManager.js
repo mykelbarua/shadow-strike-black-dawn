@@ -116,7 +116,7 @@ export class EncounterManager {
   // the roster — never the whole map — unless an alarm relay is still live.
   handleAlert(enemy, lastKnown) {
     const commander = this.active.some(unit => unit.enemy.health > 0 && unit.enemy.archetype.commandRadius && unit.enemy.position.distanceTo(enemy.position) < unit.enemy.archetype.commandRadius);
-    const radius = this.alarmDisabled ? 10 : commander ? 22 : 12;
+    const radius = this.game.flow?.gear?.active.jammer > 0 ? 0 : this.alarmDisabled ? 10 : commander ? 22 : 12;
     for (const unit of this.units) {
       if (!unit.active || unit.enemy === enemy || unit.enemy.health <= 0) continue;
       if (unit.enemy.position.distanceTo(enemy.position) < radius) unit.enemy.hear(lastKnown, radius);

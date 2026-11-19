@@ -400,6 +400,32 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runGearIntegration = async () => {
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON();
+  try {
+    resetProgress(); await game.startMission('underground-signal'); beginBriefing(); game.flow.skipOpening(); game.flow.continueOpening();
+    const f = game.flow, gear = f.gear; gear.stock();
+    f.light.visible = true; f.battery = .01; gear.update(1);
+    check('empty flashlight retains dim emergency illumination', f.battery === 0 && f.light.intensity > 0 && f.light.intensity < 65);
+    const charges = gear.charges.emp; game.level.platformDrone.visible = false;
+    check('invalid EMP target preserves charges', !gear.use('emp') && gear.charges.emp === charges);
+    check('thermal scan consumes one charge and respects cooldown', gear.use('thermal') && !gear.use('thermal') && gear.charges.thermal === 2);
+    game.player.position.set(5, -3, -158);
+    check('access charge works only once at its service target', gear.use('charge') && !gear.use('charge') && !game.level.optionalAccess.visible);
+    check('jammer and flare have timed effects', gear.use('jammer') && gear.use('flare') && gear.active.jammer > 0 && gear.active.flare > 0);
+    f.flags['recovery-case'] = true; f.stage = 5;
+    for (const unit of game.encounters.units) unit.enemy.damage(1000, game.player.position, 'head');
+    game.player.position.set(0, -3, -149);
+    const cp = f.snapshot(); f.restart(); f.restore(cp);
+    check('checkpoint restores charges, cooldown and battery', f.gear.charges.thermal === 2 && f.gear.cooldowns.thermal > 0 && f.battery === 0 && !game.level.optionalAccess.visible);
+    f.offerGear();
+    check('keyboard and touch gear menu presents capacities', game.state === 'decision' && f.decision.element.textContent.includes('Thermal scan') && !game.touch.element.querySelector('[data-action-id="gear"]').hidden);
+    f.decision.close();
+  } finally { game.saves.importJSON(saved); await game.startMission('silent-landing'); beginBriefing(); game.menu(); }
+  check('gear captures no errors', errors.length === 0); return results;
+};
+
 window.runSurvivorsIntegration = async () => {
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   const saved = game.saves.exportJSON();

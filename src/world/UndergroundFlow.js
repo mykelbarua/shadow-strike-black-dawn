@@ -7,14 +7,20 @@ import { undergroundFloor, discoverAreas, refreshUndergroundNavigation } from '.
 import { ECHO_STAGE, ECHO_ITEMS, chooseTunnel, inEchoGas } from './EchoTunnels.js';
 import { SURVIVOR_STAGE, SURVIVOR_ITEMS, SURVIVOR_CHOICES, commitSurvivor, handoffWeapon } from './SurvivorShelter.js';
 import { MissionDecision } from '../ui/MissionDecision.js';
+import { TacticalGear, GEAR } from './TacticalGear.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
     super(game);
     this.cues = [];
     this.decision = new MissionDecision(game);
+    this.gear = new TacticalGear(this);
+    this.itemsGear = [
+      { id: 'shelter-kit', type: 'kit', label: 'Collect optional tactical kit and filter mask', x: 6, y: -3, z: -151 },
+      { id: 'battery-crate', type: 'battery', label: 'Replace flashlight battery', x: -5, y: -3, z: -147 },
+    ];
     this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE];
-    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS].map(item => ({ ...item }));
+    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...this.itemsGear].map(item => ({ ...item }));
     this.openingKey = event => {
       if (event.code === 'Escape' && game.state === 'cinematic') {
         event.preventDefault(); game.pause();
@@ -38,6 +44,7 @@ export class UndergroundFlow extends MissionFlow {
     this.hazardCooldown = 0; this.tagTime = 0; this.knownAreas = new Set();
     for (const tag of this.game.level.platformTags) tag.visible = false;
     this.equipment = ['flashlight', 'bandage', 'damaged-radio']; this.battery = 100;
+    if (this.gear) this.gear = new TacticalGear(this);
   }
 
   prepareLoadout(restoring = false) {
@@ -150,6 +157,8 @@ export class UndergroundFlow extends MissionFlow {
       return;
     }
     if (!item) return;
+    if (item.type === 'kit' && !this.flags[item.id]) { this.flags[item.id] = true; this.gear.stock(); g.ui.showToast(`${g.input.bindingLabel('gear')} / GEAR opens optional equipment.`); return; }
+    if (item.type === 'battery' && !this.flags[item.id]) { this.flags[item.id] = true; this.battery = 100; g.ui.showToast('Flashlight battery replaced.'); return; }
     if (item.type === 'survivors') { this.offerSurvivors(); return; }
     if (item.type === 'shelter-exit') { g.ui.radio(this.flags['survivors-surface'] ? 'VOSS: Surface route is clear. We remember what you did. VALE: Keep moving. I am going to Orpheus.' : this.flags['survivors-handoff'] ? 'NIA: We can defend the shelter now. VALE: Stay behind the bulkhead. I will shut down the signal.' : 'TOMAS: Then find the source. Make sure the next decision is ours.', 10); return; }
     if (PLATFORM_ITEMS.some(entry => entry.id === item.id) && this.stage < 3) return;
@@ -196,6 +205,12 @@ export class UndergroundFlow extends MissionFlow {
     }
     g.level.syncSurvival(this.flags);
     refreshUndergroundNavigation(g);
+  }
+
+  offerGear() {
+    const g = this.game;
+    const options = Object.entries(GEAR).map(([id, def]) => ({ id, label: `${def.label} · ${this.gear.charges[id] || 0} left · ${Math.ceil(this.gear.cooldowns[id] || 0)}s cooldown`, confirm: `${def.label}: range ${def.range}m, duration ${def.duration}s. Requires a valid local target.` }));
+    this.decision.open('TACTICAL GEAR', `Battery ${Math.ceil(this.battery)}%. G / GEAR opens this menu. Flashlight retains a dim emergency light at zero charge. Optional supplies are in the shelter.`, options, id => { if (!this.gear.use(id)) g.ui.showToast('No charge, cooldown active, or no valid target in range.'); });
   }
 
   offerSurvivors() {
@@ -252,7 +267,7 @@ export class UndergroundFlow extends MissionFlow {
       || Math.hypot(unit.spawn.x - this.game.player.position.x, unit.spawn.z - this.game.player.position.z) < 8;
   }
 
-  snapshot() { return { ...super.snapshot(), version: 2, equipment: [...this.equipment], battery: this.battery }; }
+  snapshot() { return { ...super.snapshot(), version: 2, equipment: [...this.equipment, ...this.gear.encode()], battery: this.battery }; }
 
   restore(snapshot) {
     const g = this.game;
@@ -265,7 +280,8 @@ export class UndergroundFlow extends MissionFlow {
     super.restore(snapshot);
     Object.assign(this.flags, g.saves.mission(g.mission.id).choices);
     g.level.syncSurvival(this.flags);
-    this.equipment = [...snapshot.equipment]; this.battery = snapshot.battery;
+    this.equipment = snapshot.equipment.filter(id => !id.includes('/')); this.battery = snapshot.battery;
+    this.gear.restore(snapshot.equipment);
     this.prepareLoadout(true); this.quietTime = 0; this.pendingCheckpoint = false;
     refreshUndergroundNavigation(g);
   }
@@ -277,18 +293,20 @@ export class UndergroundFlow extends MissionFlow {
   update(dt) {
     const g = this.game, p = g.player;
     if (!p) return;
+    this.gear.update(dt);
+    if (g.input.consumeAction('gear')) { this.offerGear(); return; }
     this.quietTime = p.damageCooldown > 0 ? 0 : this.quietTime + dt;
     if (this.stage === 2 && p.position.z < -32 && g.encounters.stageClear(1)) { this.stage = 3; this.pendingCheckpoint = true; g.map.routeTimer = 0; }
     this.tagTime = Math.max(0, (this.tagTime || 0) - dt);
     const operator = g.encounters.units.find(unit => unit.id === 'platform-4');
-    g.level.platformDrone.visible = this.stage >= 3 && Boolean(operator?.enemy.health > 0) && !this.flags['platform-camera'];
+    g.level.platformDrone.visible = this.stage >= 3 && Boolean(operator?.enemy.health > 0) && !this.flags['platform-camera'] && !(this.gear.active.emp > 0 || this.gear.active.jammer > 0);
     if (g.level.platformDrone.visible) {
       g.level.platformDrone.position.x = 5 + Math.sin(g.time * 0.6) * 2;
       if (p.position.z < -40 && Math.hypot(p.position.x - g.level.platformDrone.position.x, p.position.z + 60) < 12 && hasLineOfSight(g.level.platformDrone.position, p.eye, g.level.colliders)) operator.enemy.hear(p.position, 18);
     }
     g.level.platformTags.forEach((tag, i) => {
       const unit = g.encounters.units.find(entry => entry.id === `platform-${i}`);
-      tag.visible = this.tagTime > 0 && unit?.active && unit.enemy.health > 0;
+      tag.visible = this.tagTime > 0 && unit?.active && unit.enemy.health > 0 && unit.enemy.position.distanceTo(p.position) < 18;
       if (unit) tag.position.set(unit.enemy.position.x, unit.enemy.position.y + 2.5, unit.enemy.position.z);
     });
     for (const unit of g.encounters.units) if (unit.spawn.section === 'platform') unit.enemy.visibilityScale = this.flags['platform-lights'] ? 0.6 : 1;

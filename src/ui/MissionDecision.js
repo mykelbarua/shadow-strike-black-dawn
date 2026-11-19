@@ -5,6 +5,16 @@ export class MissionDecision {
     this.element.dataset.screen = 'decision'; this.element.hidden = true;
     this.element.innerHTML = '<div class="overlay-card result-card"><div class="eyebrow">FIELD DECISION</div><h2></h2><p></p><div class="overlay-actions" data-options></div><button class="text-button" data-cancel>Cancel / return</button></div>';
     game.ui.root.append(this.element); game.ui.screens.push(this.element);
+    this.keyHandler = event => {
+      if (game.state !== 'decision') return;
+      if (event.code === 'Escape') { event.preventDefault(); this.close(); }
+      if (event.code === 'Tab') {
+        const buttons = [...this.element.querySelectorAll('button')];
+        if (event.shiftKey && document.activeElement === buttons[0]) { event.preventDefault(); buttons.at(-1).focus(); }
+        else if (!event.shiftKey && document.activeElement === buttons.at(-1)) { event.preventDefault(); buttons[0].focus(); }
+      }
+    };
+    window.addEventListener('keydown', this.keyHandler);
     this.element.addEventListener('click', event => {
       if (event.target.closest('[data-cancel]')) { this.close(); return; }
       const button = event.target.closest('[data-choice]'); if (!button) return;
@@ -32,5 +42,5 @@ export class MissionDecision {
     this.game.ui.setScreen('decision'); this.render(options);
   }
   close() { this.element.hidden = true; if (this.game.state === 'decision') this.game.resume(); }
-  dispose() { this.element.remove(); this.game.ui.screens = this.game.ui.screens.filter(screen => screen !== this.element); this.callback = null; }
+  dispose() { window.removeEventListener('keydown', this.keyHandler); this.element.remove(); this.game.ui.screens = this.game.ui.screens.filter(screen => screen !== this.element); this.callback = null; }
 }

@@ -3,7 +3,7 @@ export const DEFAULT_BINDINGS = Object.freeze(Object.fromEntries(Object.entries(
   fire: ['Tab'], cycleWeapon: ['ShiftLeft', 'ShiftRight'], sprint: ['KeyX'], shoulder: ['KeyQ'],
   aim: [], reload: ['KeyR'], jump: ['Space'], crouch: ['KeyC'],
   crouchHold: ['ControlLeft', 'ControlRight'], interact: ['KeyE'], fireMode: ['KeyB'],
-  view: ['KeyV'], map: ['KeyM'], flashlight: ['KeyL'], melee: ['KeyF'], route: ['KeyH'],
+  view: ['KeyV'], map: ['KeyM'], gear: ['KeyG'], flashlight: ['KeyL'], melee: ['KeyF'], route: ['KeyH'],
   pause: ['Escape'], performance: ['F3'], equip1: ['Digit1'], equip2: ['Digit2'],
 }).map(([action, codes]) => [action, Object.freeze(codes)])));
 

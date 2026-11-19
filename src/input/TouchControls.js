@@ -22,6 +22,7 @@ export class TouchControls {
         <button data-action-id="map" aria-label="Open map" hidden>MAP</button>
         <button data-action-id="route" aria-label="Toggle route guidance" hidden>ROUTE</button>
         <button data-action-id="flashlight" aria-label="Toggle flashlight" hidden>LIGHT</button>
+        <button data-action-id="gear" aria-label="Open tactical gear" hidden>GEAR</button>
       </div>
       <div class="touch-actions">
         <button class="touch-fire" data-touch="fire" data-action-id="fire" aria-label="Fire weapon">FIRE</button>

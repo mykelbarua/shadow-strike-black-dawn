@@ -43,6 +43,9 @@ export class UndergroundSignal extends Level {
     buildMapBoards(this);
     buildEcho(this);
     buildShelter(this);
+    this.optionalAccess = this.box(5, -1.5, -158, 1.5, 3, .2, this.rust);
+    this.label('OPTIONAL SUPPLY / ACCESS CHARGE', 5, .2, -157.8, 6, .4);
+    this.flareLight = new THREE.PointLight('#ffb66c', 90, 18); this.flareLight.visible = false; this.group.add(this.flareLight);
     this.enemySpawns.push(...PLATFORM_ROSTER, ...ECHO_ROSTER);
     this.buildWeather();
     this.rain.position.set(0, 4, 28);
@@ -213,6 +216,7 @@ export class UndergroundSignal extends Level {
     this.securityShutter.position.y = flags['security-event'] ? 4 : 1.3;
     this.securityLamp.material = flags['security-event'] ? this.lamp : this.cyan;
     syncPlatform(this, flags);
+    this.optionalAccess.visible = !flags['service-charge-used'];
     for (const model of this.survivors) model.group.visible = !flags['survivors-surface'];
   }
 
