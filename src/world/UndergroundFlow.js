@@ -9,6 +9,7 @@ import { SURVIVOR_STAGE, SURVIVOR_ITEMS, SURVIVOR_CHOICES, commitSurvivor, hando
 import { MissionDecision } from '../ui/MissionDecision.js';
 import { TacticalGear, GEAR } from './TacticalGear.js';
 import { SIGNAL_STAGE, SIGNAL_ITEMS, collectFragment } from './SignalChamber.js';
+import { BREACH_STAGE, BREACH_ITEMS, disableNode, nodesComplete } from './ContainmentBreach.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
@@ -20,8 +21,8 @@ export class UndergroundFlow extends MissionFlow {
       { id: 'shelter-kit', type: 'kit', label: 'Collect optional tactical kit and filter mask', x: 6, y: -3, z: -151 },
       { id: 'battery-crate', type: 'battery', label: 'Replace flashlight battery', x: -5, y: -3, z: -147 },
     ];
-    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE, SIGNAL_STAGE];
-    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...this.itemsGear].map(item => ({ ...item }));
+    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE, SIGNAL_STAGE, BREACH_STAGE];
+    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...BREACH_ITEMS, ...this.itemsGear].map(item => ({ ...item }));
     this.openingKey = event => {
       if (event.code === 'Escape' && game.state === 'cinematic') {
         event.preventDefault(); game.pause();
@@ -46,6 +47,8 @@ export class UndergroundFlow extends MissionFlow {
     for (const tag of this.game.level.platformTags) tag.visible = false;
     this.equipment = ['flashlight', 'bandage', 'damaged-radio']; this.battery = 100;
     if (this.gear) this.gear = new TacticalGear(this);
+    for (const subject of this.game.level.subjects) subject.reset();
+    this.turretTimer = 2;
   }
 
   prepareLoadout(restoring = false) {
@@ -158,6 +161,15 @@ export class UndergroundFlow extends MissionFlow {
       return;
     }
     if (!item) return;
+    if (item.type === 'node' && this.stage === 7) {
+      if (!disableNode(this.flags, item.node)) return;
+      if (item.node === 'amplifier') for (const subject of g.level.subjects) if (subject.outcome === 'conditioned') subject.outcome = 'released';
+      g.level.syncSurvival(this.flags); refreshUndergroundNavigation(g);
+      g.ui.radio(`${item.node.toUpperCase()} OFFLINE: ${item.node === 'cooling' ? 'Floor vents are safe.' : item.node === 'amplifier' ? 'Conditioning interrupted. Subjects retain their own choices.' : 'Security turret powered down.'}`, 8);
+      if (nodesComplete(this.flags)) { this.flags['breach-complete'] = true; this.pendingCheckpoint = true; }
+      return;
+    }
+    if (item.type === 'redirect') { if (this.flags['node-security']) { this.flags['turret-redirect'] = true; g.ui.showToast('Turret redirected: Dominion security roster only. Subjects excluded.'); } return; }
     if (SIGNAL_ITEMS.some(entry => entry.id === item.id)) {
       if (this.stage < 6) return;
       if (item.type === 'relay-terminal' && !this.flags['vale-recording']) { g.ui.showToast('Recover the restricted VALE recording before accessing the relay.'); return; }
@@ -167,6 +179,7 @@ export class UndergroundFlow extends MissionFlow {
       else if (item.type === 'vale-recording') this.evidence.push(item.id);
       g.saves.setMission(g.mission.id, { evidence: [...new Set([...g.saves.mission(g.mission.id).evidence, ...this.evidence])] });
       g.ui.radio(item.type === 'fragment' ? `MEMORY / UNVERIFIED: ${item.text}` : item.type === 'vale-recording' ? 'VALE / RESEARCH RECORD: The subject answers to Vale. Whether this identity predates induction remains unresolved. Do not treat recognition as proof of origin.' : 'RELAY: Unauthorized memory archive access detected. Containment protocol armed.', 12);
+      if (item.type === 'relay-terminal') this.stage = 7;
       this.pendingCheckpoint = true; return;
     }
     if (item.type === 'kit' && !this.flags[item.id]) { this.flags[item.id] = true; this.gear.stock(); g.ui.showToast(`${g.input.bindingLabel('gear')} / GEAR opens optional equipment.`); return; }
@@ -269,24 +282,34 @@ export class UndergroundFlow extends MissionFlow {
       hazards: !this.flags['traction-breaker'] && p.z > -35 ? [{ x: 0, y: 0, z: -22.4, name: 'LIVE RAIL' }] : [] };
   }
 
-  get activeBudget() { return this.stage < 3 || this.stage === 4 ? 4 : 10; }
+  get activeBudget() { return this.stage < 3 || this.stage === 4 ? 4 : this.stage === 7 ? 7 : 10; }
   canActivate(unit) {
     if (Math.abs((unit.spawn.y || 0) - this.game.player.position.y) > 4) return false;
     if (!unit.spawn.section) return true;
+    if (unit.spawn.section === 'containment') return this.stage >= 7 && this.game.player.position.z < -211;
     if (unit.spawn.section === 'echo') return this.stage >= 4 && this.game.player.position.z < -96 && this.game.player.position.x > 0;
     if (this.stage < 3 || this.game.player.position.z >= -30) return false;
     return hasLineOfSight({ x: unit.spawn.x, y: (unit.spawn.y || 0) + 1.6, z: unit.spawn.z }, this.game.player.eye, this.game.level.colliders)
       || Math.hypot(unit.spawn.x - this.game.player.position.x, unit.spawn.z - this.game.player.position.z) < 8;
   }
 
-  snapshot() { return { ...super.snapshot(), version: 2, equipment: [...this.equipment, ...this.gear.encode()], battery: this.battery }; }
+  get damageTargets() { return this.stage === 7 ? this.game.level.subjects : []; }
+  subjectTarget(range) { return this.game.level.subjects.find(subject => subject.outcome === 'conditioned' && subject.position.distanceTo(this.game.player.position) < range && hasLineOfSight(this.game.player.eye, subject.eye, this.game.level.colliders)); }
+  stunSubject(subject) { subject.outcome = 'stunned'; subject.model.rig.rotation.x = .45; }
+
+  snapshot() {
+    const flags = { ...this.flags };
+    for (const subject of this.game.level.subjects) flags[`${subject.id}-${subject.outcome}`] = true;
+    return { ...super.snapshot(), flags, version: 2, equipment: [...this.equipment, ...this.gear.encode()], battery: this.battery };
+  }
 
   restore(snapshot) {
     const g = this.game;
     // Validate against the restored door state before mutating the mission.
-    const boxes = g.level.colliders.filter(box => box !== g.level.hatchCollider && box !== g.level.platformDoorCollider);
+    const boxes = g.level.colliders.filter(box => box !== g.level.hatchCollider && box !== g.level.platformDoorCollider && box !== g.level.containmentGateCollider);
     if (!snapshot.flags['emergency-hatch']) boxes.push(g.level.hatchCollider);
     if (!snapshot.flags['platform-exit']) boxes.push(g.level.platformDoorCollider);
+    if (!nodesComplete(snapshot.flags)) boxes.push(g.level.containmentGateCollider);
     if (boxes.some(box => overlaps(snapshot.player, 0.3, 1.78, box))) throw new Error('Checkpoint intersects crash geometry.');
     g.level.syncSurvival(snapshot.flags);
     super.restore(snapshot);
@@ -294,18 +317,34 @@ export class UndergroundFlow extends MissionFlow {
     g.level.syncSurvival(this.flags);
     this.equipment = snapshot.equipment.filter(id => !id.includes('/')); this.battery = snapshot.battery;
     this.gear.restore(snapshot.equipment);
+    for (const subject of g.level.subjects) {
+      subject.reset(); subject.outcome = ['killed','stunned','released'].find(outcome => this.flags[`${subject.id}-${outcome}`]) || 'conditioned';
+      if (subject.outcome === 'killed') { subject.health = 0; subject.model.rig.rotation.x = 1.45; }
+    }
     this.prepareLoadout(true); this.quietTime = 0; this.pendingCheckpoint = false;
     refreshUndergroundNavigation(g);
   }
 
   safeToSave() {
-    return this.flags['recovery-case'] && this.game.encounters.stageClear(1) && (this.stage < 3 || this.game.encounters.stageClear(3)) && !insideTractionHazard(this.game.player.position, this.flags['traction-breaker']) && super.safeToSave();
+    return this.flags['recovery-case'] && this.game.encounters.stageClear(1) && (this.stage < 3 || this.game.encounters.stageClear(3)) && (this.stage !== 7 || nodesComplete(this.flags) && this.game.encounters.stageClear(7)) && !insideTractionHazard(this.game.player.position, this.flags['traction-breaker']) && super.safeToSave();
   }
 
   update(dt) {
     const g = this.game, p = g.player;
     if (!p) return;
     this.gear.update(dt);
+    for (const subject of g.level.subjects) subject.update(dt, this);
+    this.turretTimer -= dt;
+    if (this.stage === 7 && this.turretTimer <= 0 && !(this.gear.active.emp > 0)) {
+      this.turretTimer = 2;
+      if (this.flags['turret-redirect']) {
+        const unit = g.encounters.active.find(entry => entry.spawn.section === 'containment' && entry.enemy.health > 0 && hasLineOfSight(g.level.turretMesh.position, entry.enemy.eye, g.level.colliders));
+        if (unit) { unit.enemy.damage(35, g.level.turretMesh.position); g.effects.tracer(g.level.turretMesh.position, unit.enemy.eye); }
+      } else if (!this.flags['node-security'] && p.position.z < -216 && hasLineOfSight(g.level.turretMesh.position, p.eye, g.level.colliders)) {
+        g.ui.showToast('Security turret cue: break line of sight.'); p.takeDamage(6); g.effects.tracer(g.level.turretMesh.position, p.eye, true);
+      }
+    }
+    if (this.stage === 7 && !this.flags['node-cooling'] && Math.abs(p.position.x) < 2.5 && Math.abs(p.position.z + 226) < 2.5 && this.hazardCooldown === 0) { p.takeDamage(8); this.hazardCooldown = 1.5; g.ui.damage(); }
     if (this.stage === 5 && p.position.z < -164) { this.stage = 6; this.pendingCheckpoint = true; g.map.routeTimer = 0; }
     if (g.input.consumeAction('gear')) { this.offerGear(); return; }
     this.quietTime = p.damageCooldown > 0 ? 0 : this.quietTime + dt;

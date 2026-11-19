@@ -7,6 +7,7 @@ import { buildMapBoards } from './UndergroundNavigation.js';
 import { buildEcho, ECHO_ROSTER, gasActive } from './EchoTunnels.js';
 import { buildShelter } from './SurvivorShelter.js';
 import { buildSignalChamber } from './SignalChamber.js';
+import { buildContainment, syncContainment, BREACH_ROSTER } from './ContainmentBreach.js';
 
 const SHOTS = {
   street: { position: [7, 7, 34], target: [0, 5, 24], move: [-1.4, 0, -1.6] },
@@ -45,10 +46,11 @@ export class UndergroundSignal extends Level {
     buildEcho(this);
     buildShelter(this);
     buildSignalChamber(this);
+    buildContainment(this);
     this.optionalAccess = this.box(5, -1.5, -158, 1.5, 3, .2, this.rust);
     this.label('OPTIONAL SUPPLY / ACCESS CHARGE', 5, .2, -157.8, 6, .4);
     this.flareLight = new THREE.PointLight('#ffb66c', 90, 18); this.flareLight.visible = false; this.group.add(this.flareLight);
-    this.enemySpawns.push(...PLATFORM_ROSTER, ...ECHO_ROSTER);
+    this.enemySpawns.push(...PLATFORM_ROSTER, ...ECHO_ROSTER, ...BREACH_ROSTER);
     this.buildWeather();
     this.rain.position.set(0, 4, 28);
     this.rain.scale.set(0.42, 0.7, 0.22);
@@ -217,7 +219,7 @@ export class UndergroundSignal extends Level {
     this.recoveryCase.visible = !flags['recovery-case'];
     this.securityShutter.position.y = flags['security-event'] ? 4 : 1.3;
     this.securityLamp.material = flags['security-event'] ? this.lamp : this.cyan;
-    syncPlatform(this, flags);
+    syncPlatform(this, flags); syncContainment(this, flags);
     this.optionalAccess.visible = !flags['service-charge-used'];
     for (const model of this.survivors) model.group.visible = !flags['survivors-surface'];
   }
@@ -229,5 +231,5 @@ export class UndergroundSignal extends Level {
     else this.hazardStrip.visible = true;
   }
 
-  dispose() { this.soldier?.dispose(); for (const model of this.survivors || []) model.dispose(); super.dispose(); }
+  dispose() { this.soldier?.dispose(); for (const model of this.survivors || []) model.dispose(); for (const subject of this.subjects || []) subject.dispose(); super.dispose(); }
 }

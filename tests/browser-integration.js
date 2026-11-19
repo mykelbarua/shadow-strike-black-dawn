@@ -400,6 +400,27 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runContainmentIntegration = async () => {
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON();
+  try {
+    for (const order of [['cooling','amplifier','security'],['cooling','security','amplifier'],['amplifier','cooling','security'],['amplifier','security','cooling'],['security','cooling','amplifier'],['security','amplifier','cooling']]) {
+      resetProgress(); await game.startMission('underground-signal'); beginBriefing(); game.flow.skipOpening(); game.flow.continueOpening();
+      const f = game.flow; f.stage = 7; f.flags['recovery-case'] = true; game.player.position.set(0,-3,-218);
+      const subjects = game.level.subjects;
+      f.stunSubject(subjects[0]); subjects[1].damage(1000);
+      for (const id of order) { f.currentItem = f.items.find(item => item.id === `node-${id}`); f.interact(); }
+      check(`${order.join('/')}: all nodes open gate and preserve subject outcomes`, !game.level.containmentGate.visible && subjects[0].outcome === 'stunned' && subjects[1].outcome === 'killed' && subjects[2].outcome === 'released');
+      f.currentItem = f.items.find(item => item.id === 'turret-redirect'); f.interact();
+      check(`${order.join('/')}: turret redirect excludes subjects`, f.flags['turret-redirect'] && game.encounters.rosterSize === game.level.enemySpawns.length && !game.encounters.units.some(unit => unit.id.startsWith('subject-')));
+      for (const unit of game.encounters.units) unit.enemy.damage(1000, game.player.position, 'head');
+      const cp = f.snapshot(); f.restart(); f.restore(cp);
+      check(`${order.join('/')}: safe restore retains three subject outcomes`, game.level.subjects.map(subject => subject.outcome).join() === 'stunned,killed,released' && !game.level.containmentGate.visible);
+    }
+  } finally { game.saves.importJSON(saved); await game.startMission('silent-landing'); beginBriefing(); game.menu(); }
+  check('containment captures no errors', errors.length === 0); return results;
+};
+
 window.runSignalIntegration = async () => {
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   const saved = game.saves.exportJSON(), settings = { ...game.settings.value };

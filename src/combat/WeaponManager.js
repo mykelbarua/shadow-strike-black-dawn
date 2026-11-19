@@ -79,7 +79,7 @@ export class WeaponManager {
       this.direction.normalize();
       const world = traceWorld(this.origin, this.direction, g.level.colliders, 100);
       let distance = world.distance, victim = null;
-      for (const enemy of g.enemies) {
+      for (const enemy of [...g.enemies, ...(g.flow?.damageTargets || [])]) {
         const hit = enemy.intersect(this.origin, this.direction, distance);
         if (hit < distance) { distance = hit; victim = enemy; }
       }
@@ -111,7 +111,7 @@ export class WeaponManager {
     for (const [victim, entry] of damageByVictim) {
       const killed = victim.damage(entry.amount, g.player.position, entry.zone);
       g.ui.hit(killed); g.audio.hit();
-      if (killed) { this.kills++; killedAny = true; }
+      if (killed && !victim.subject && !victim.boss) { this.kills++; killedAny = true; }
     }
     if (hitAny) this.hits++;
     if (killedAny) {
@@ -133,7 +133,7 @@ export class WeaponManager {
     this.direction.copy(g.camera.forward);
     const world = traceWorld(this.origin, this.direction, g.level.colliders, definition.reach);
     let distance = Math.min(world.distance, definition.reach), victim = null;
-    for (const enemy of g.enemies) {
+    for (const enemy of [...g.enemies, ...(g.flow?.damageTargets || [])]) {
       const hit = enemy.intersect(this.origin, this.direction, distance);
       if (hit < distance) { distance = hit; victim = enemy; }
     }
@@ -141,7 +141,7 @@ export class WeaponManager {
     if (victim) {
       const killed = victim.damage(definition.damage, g.player.position, 'torso');
       this.hits++; g.ui.hit(killed); g.audio.hit();
-      if (killed) {
+      if (killed && !victim.subject && !victim.boss) {
         this.kills++;
         const remaining = g.encounters.rosterSize - g.encounters.killCount;
         g.ui.showToast(remaining ? `Hostile neutralized · ${remaining} remaining` : 'All hostiles neutralized', 2.3);

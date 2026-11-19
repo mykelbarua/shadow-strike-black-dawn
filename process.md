@@ -357,6 +357,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** Research presentation is procedural geometry and subtitles; no recorded voice track. Visual acceptance and physical-device performance remain outstanding.
 
-**Commit:** this step — `feat(level-3): build helios signal chamber`. **Remote:** none. **Next:** Step 10 — containment breach.
+**Commit:** `8ce64ea` — `feat(level-3): build helios signal chamber`. **Remote:** none. **Next:** Step 10 — containment breach.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 10 — Containment Breach ✅
+
+**Implemented/files:** `ContainmentBreach.js` adds four security units, three separately tracked conditioned subjects, independent Cooling/Amplifier/Security nodes, vent hazard, turret and exit gate. Flow supports non-lethal stun, amplifier release and separately counted lethal outcomes, persists subject outcomes in checkpoints and limits patrol simulation to seven plus three subjects. Redirected turret selects only containment security units, never subjects. Weapon hit testing includes subjects without adding them to patrol kills.
+
+**Tests/result:** 75/75 Node tests; production build; 325/325 sequential phone-size browser checks passed, zero captured errors. Nineteen containment checks exercise all six node orders, idempotency, distinct subject outcomes, turret eligibility and safe restore.
+
+**Limitations:** Deterministic acceptance is not a physical-device pacing or visual assessment. The turret uses a bounded two-second firing cycle. Subject rendering is procedural, with shared fall presentation.
+
+**Commit:** this step — `feat(level-3): add containment breach encounter`. **Remote:** none. **Next:** Step 11 — False Maya.
 
 **Committed locally. Nothing was pushed.**
