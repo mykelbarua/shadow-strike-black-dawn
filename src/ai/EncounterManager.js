@@ -137,6 +137,9 @@ export class EncounterManager {
     }));
   }
   restore(entries) {
+    for (const grenade of this.grenades) this.game.effects?.hideGrenade(grenade.index);
+    this.grenades = []; this.active = [];
+    this.stage = this.game.flow?.stage ?? this.stage;
     for (const unit of this.units) {
       const saved = entries.find(entry => entry.id === unit.id);
       if (!saved) continue;
@@ -144,7 +147,8 @@ export class EncounterManager {
       unit.enemy.health = Math.min(unit.enemy.maxHealth, saved.health);
       unit.enemy.state = unit.enemy.health > 0 ? 'patrol' : 'disabled';
       unit.enemy.lastSeen = 0; unit.enemy.detection = 0; unit.enemy.alerted = false;
-      unit.enemy.grenadeTimer = 0;
+      unit.enemy.grenadeTimer = 0; unit.enemy.stunRemaining = 0; unit.enemy.grenadeTelegraph = 0;
+      unit.enemy.path = []; unit.enemy.pathTimer = 0;
       unit.enemy.model.rig.position.y = 0;
       unit.enemy.model.rig.rotation.set(0, 0, 0);
       if (unit.enemy.health <= 0) {
@@ -155,10 +159,14 @@ export class EncounterManager {
         for (const [index, limb] of [...unit.enemy.model.legs, ...unit.enemy.model.arms].entries()) limb.rotation.z = (index % 2 ? -1 : 1) * (index < 2 ? 0.35 : 0.5);
       }
       unit.enemy.updateBox();
-      unit.active = unit.active && unit.enemy.health > 0;
-      unit.enemy.model.group.visible = unit.active || unit.enemy.health <= 0;
-      if (!unit.active && unit.enemy.health > 0) unit.dead = false;
+      unit.active = Boolean(saved.active) && unit.enemy.health > 0;
+      unit.dead = unit.enemy.health <= 0;
+      unit.enemy.model.group.visible = unit.active || unit.dead;
+      if (unit.active) this.active.push(unit);
     }
+    const budget = Math.min(MAX_ACTIVE_ENEMIES, this.game.flow?.activeBudget ?? MAX_ACTIVE_ENEMIES);
+    while (this.active.length > budget) this.deactivate(this.active[this.active.length - 1]);
+    this.game.enemies = this.active.map(unit => unit.enemy);
   }
   dispose() { for (const unit of this.units) unit.enemy.dispose(); }
 }

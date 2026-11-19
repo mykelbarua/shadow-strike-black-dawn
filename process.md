@@ -429,6 +429,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** Scene counts are allocation checks, not an FPS or GPU-memory benchmark. Physical-device visual acceptance, natural frame timing and 60 FPS Medium / 30 FPS Low targets remain unverified. Wet surfaces are approximations, not real-time reflections. No recorded dialogue or full spatial-audio mix.
 
-**Commit:** this step — `feat(graphics): polish underground signal atmosphere`. **Remote:** none. **Next:** Step 16 — integration regression.
+**Commit:** `ad64110` — `feat(graphics): polish underground signal atmosphere`. **Remote:** none. **Next:** Step 16 — integration regression.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 16 — Integration Regression ✅
+
+**Implemented/files:** Fixed shared `EncounterManager.restore` to rebuild snapshot-owned active lists, enforce the mission budget, update `game.enemies`, synchronize stage and clear transient grenades/stun/path state. Added a regression for restore independence. Browser harness now includes a 37-interactable collision/proximity probe and a 36-check fresh mission progression path using real proximity targeting/input without stage/quest-flag injection.
+
+**Tests/result:** 81/81 Node tests; production build; 406/406 chained checks at 390×844 and 351/351 desktop checks at 1280×720 passed, zero captured errors. All 37 interactables have a valid clear proximity position. The fresh path reaches the report through every required section. All prior branch/order/difficulty/replay tests remain green. Bounded independent review verified the roster issue and no other material blocker in its scope.
+
+**Limits of coverage:** Fresh-path fixture teleports between valid approach positions, eliminates patrol encounters, skips cinematics and resets boss-panel cooldowns to isolate progression. It is not a continuous human playthrough or combat-balance measurement. Routes have separate movement/collision checks. Physical multitouch, native pointer lock, visual acceptance, subjective pacing and hardware FPS remain outstanding.
+
+**Commit:** this step — `fix(integration): stabilize level-3 mission flow`. **Remote:** none. **Next:** Step 17 — production and documentation.
 
 **Committed locally. Nothing was pushed.**

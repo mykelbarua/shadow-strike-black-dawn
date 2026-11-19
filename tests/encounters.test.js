@@ -139,3 +139,18 @@ test('roster snapshots restore by stable id', () => {
   assert.equal(encounters.units[0].enemy.position.x, 5);
   assert.equal(encounters.units[1].enemy.health, 100);
 });
+
+test('restore rebuilds active roster and clears transient combat independently of runtime state', () => {
+  const { game, encounters } = fixture([rifle('a', 0, -2), rifle('b', 0, -4)]);
+  encounters.activate(encounters.units[0]);
+  const snapshot = encounters.snapshot();
+  encounters.deactivate(encounters.units[0]); encounters.activate(encounters.units[1]);
+  encounters.units[0].enemy.stunRemaining = 8;
+  encounters.grenades.push({ index: 0 });
+  encounters.restore(snapshot);
+  assert.deepEqual(encounters.active.map(unit => unit.id), ['a']);
+  assert.deepEqual(game.enemies, [encounters.units[0].enemy]);
+  assert.equal(encounters.units[0].enemy.stunRemaining, 0);
+  assert.equal(encounters.grenades.length, 0);
+  assert.equal(encounters.units[1].enemy.model.group.visible, false);
+});

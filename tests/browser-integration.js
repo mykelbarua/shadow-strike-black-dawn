@@ -3,7 +3,7 @@ import '../src/mobile.css';
 import '../src/ui/mission.css';
 import { Game } from '../src/core/Game.js';
 import { SAVE_VERSION } from '../src/core/SaveManager.js';
-import { moveCapsule, hasLineOfSight } from '../src/world/Collision.js';
+import { moveCapsule, hasLineOfSight, overlaps } from '../src/world/Collision.js';
 
 const errors = [];
 window.addEventListener('error', event => errors.push(event.message));
@@ -398,6 +398,68 @@ window.runMapIntegration = async () => {
   check('leaving mission clears map markers', game.map.mini.hidden && game.map.marker.hidden && game.map.route.length === 0);
   await game.startMission('silent-landing'); beginBriefing(); game.menu();
   check('map has no errors', errors.length === 0); return results;
+};
+
+window.runCampaignPathIntegration = async () => {
+  const results=[],check=(name,pass,details='')=>results.push({name,pass:Boolean(pass),details}),saved=game.saves.exportJSON();
+  try {
+    resetProgress();await game.startMission('underground-signal','story');beginBriefing();game.flow.skipOpening();game.flow.continueOpening();
+    const f=game.flow;
+    const approach=(id)=>{
+      const item=f.items.find(entry=>entry.id===id);
+      game.player.position.set(item.x,item.y,item.z+1.6);game.player.velocity.set(0,0,0);game.player.crouchToggle=false;game.player.crouched=false;
+      window.advanceFrames(1);
+      check(`normal proximity selects ${id}`,f.currentItem?.id===id,`stage=${f.stage} target=${f.currentItem?.id}`);
+      game.input.pressAction('interact');window.advanceFrames(1);
+    };
+    const clear=stage=>{for(const unit of game.encounters.units.filter(unit=>unit.stage===stage))unit.enemy.damage(1000,game.player.position,'head');window.advanceFrames(45);};
+    approach('emergency-hatch');approach('traction-breaker');approach('injured-soldier');clear(1);approach('recovery-case');
+    game.player.position.set(0,0,-29);game.input.pressAction('interact');window.advanceFrames(1);
+    check('crash recovery transitions to Platform Zero naturally',f.stage===3);
+    approach('platform-camera');approach('platform-lights');clear(3);approach('platform-research');approach('platform-exit');
+    check('decontamination advances into Echo Tunnels',f.stage===4);
+    approach('route-maintenance');approach('tunnel-evidence');approach('maintenance-cache');approach('echo-junction');
+    check('tunnel junction advances to survivors',f.stage===5);
+    approach('voss');
+    const choose=id=>{f.decision.element.querySelector(`[data-choice="${id}"]`).click();f.decision.element.querySelector(`[data-choice="${id}"]`).click();};
+    choose('survivors-continue');approach('shelter-kit');
+    approach('vale-recording');check('entering research area advances to Signal Chamber',f.stage===6);approach('relay-terminal');
+    approach('node-amplifier');approach('node-cooling');approach('node-security');clear(7);
+    approach('false-maya');f.skipOpening();f.continueOpening();
+    check('False Maya unlocks the arena',f.stage===8&&f.flags['boss-unlocked']);
+    for(let phase=0;phase<3;phase++)for(let i=0;i<2;i++){
+      game.level.kade.panelCooldown=0;approach(['kade-cover','kade-signal','kade-armor'][phase]);
+    }
+    check('boss counters advance to final relay',f.stage===10&&f.flags['kade-defeated']);
+    approach('final-relay');choose('relay-copy-disable');approach('elevator-ending');f.skipOpening();f.continueOpening();
+    check('fresh normal-interaction path reaches mission report',game.state==='cleared'&&game.saves.mission('underground-signal').completed);
+  } finally {game.saves.importJSON(saved);await game.startMission('silent-landing');beginBriefing();game.menu();}
+  check('campaign interaction path captures no errors',errors.length===0);return results;
+};
+
+window.probeUndergroundInteractions = async () => {
+  const saved=game.saves.exportJSON();
+  try {
+    resetProgress();await game.startMission('underground-signal');beginBriefing();game.flow.skipOpening();game.flow.continueOpening();
+    const f=game.flow;f.stage=10;
+    for(const unit of game.encounters.units)unit.enemy.damage(1000,game.player.position,'head');
+    const hits=[];
+    for(const item of f.items){
+      let match=null;
+      for(const crouched of [false,true]){
+        for(const[dx,dz]of [[0,1.6],[0,-1.6],[1.6,0],[-1.6,0],[0,.8],[.8,.8],[-.8,.8]]){
+          const p={x:item.x+dx,y:item.y,z:item.z+dz};
+          if(game.level.colliders.some(box=>overlaps(p,.32,crouched?1.2:1.78,box)))continue;
+          game.player.position.set(p.x,p.y,p.z);game.player.eye.set(p.x,p.y+(crouched?1.1:1.62),p.z);
+          f.update(.001);
+          if(f.currentItem?.id===item.id){match={...p,crouched};break;}
+        }
+        if(match)break;
+      }
+      hits.push({id:item.id,match});
+    }
+    return hits;
+  }finally{game.saves.importJSON(saved);await game.startMission('silent-landing');beginBriefing();game.menu();}
 };
 
 window.runUndergroundPolishIntegration = async () => {
