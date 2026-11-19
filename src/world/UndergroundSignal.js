@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CharacterModel } from '../rendering/CharacterModel.js';
 import { buildPlatform, syncPlatform, PLATFORM_ROSTER } from './PlatformZero.js';
 import { buildMapBoards } from './UndergroundNavigation.js';
+import { buildEcho, ECHO_ROSTER, gasActive } from './EchoTunnels.js';
 
 const SHOTS = {
   street: { position: [7, 7, 34], target: [0, 5, 24], move: [-1.4, 0, -1.6] },
@@ -39,7 +40,8 @@ export class UndergroundSignal extends Level {
     this.buildSurvival();
     buildPlatform(this);
     buildMapBoards(this);
-    this.enemySpawns.push(...PLATFORM_ROSTER);
+    buildEcho(this);
+    this.enemySpawns.push(...PLATFORM_ROSTER, ...ECHO_ROSTER);
     this.buildWeather();
     this.rain.position.set(0, 4, 28);
     this.rain.scale.set(0.42, 0.7, 0.22);
@@ -212,6 +214,7 @@ export class UndergroundSignal extends Level {
   }
 
   update(dt, time, quality) {
+    this.echoGas.material = gasActive(time) ? this.lamp : this.teal;
     if (this.crashed && this.hazardStrip.material === this.lamp) this.hazardStrip.visible = quality === 'low' || Math.sin(time * 3) > -0.65;
     else this.hazardStrip.visible = true;
   }

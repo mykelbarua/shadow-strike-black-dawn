@@ -400,6 +400,39 @@ window.runMapIntegration = async () => {
   check('map has no errors', errors.length === 0); return results;
 };
 
+window.runEchoIntegration = async () => {
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON();
+  try {
+    for (const route of ['route-blue', 'route-maintenance']) {
+      resetProgress(); await game.startMission('underground-signal'); beginBriefing(); game.flow.skipOpening(); game.flow.continueOpening();
+      const f = game.flow, level = game.level;
+      f.flags['recovery-case'] = true; f.flags['platform-exit'] = true; f.stage = 4; level.syncSurvival(f.flags);
+      const act = id => { f.currentItem = f.items.find(item => item.id === id); f.interact(); };
+      act(route); act(route === 'route-blue' ? 'route-maintenance' : 'route-blue');
+      check(`${route}: route commitment is exclusive and persistent`, f.flags[route] && !f.flags[route === 'route-blue' ? 'route-maintenance' : 'route-blue'] && game.saves.mission('underground-signal').choices[route]);
+      const p = { x: route === 'route-blue' ? 9 : -11, y: -3, z: -97 };
+      moveCapsule(p, 0, route === 'route-blue' ? -40 : -36, .32, 1.78, level.colliders, level.bounds);
+      if (route === 'route-maintenance') { moveCapsule(p, 11, 0, .32, 1.78, level.colliders, level.bounds); moveCapsule(p, 0, -7, .32, 1.78, level.colliders, level.bounds); }
+      if (route === 'route-blue') moveCapsule(p, -9, 0, .32, 1.78, level.colliders, level.bounds);
+      check(`${route}: signed lane reaches the common junction`, p.z < -136.9 && Math.abs(p.x) < .4);
+      game.player.position.set(9, -3, -107); game.time = 1; game.player.health = 100; game.player.armor = 0; f.hazardCooldown = 0; f.update(.1);
+      check(`${route}: clear walkway needs no gas mask`, game.player.health === 100 && !f.equipment.includes('mask'));
+      if (route === 'route-maintenance') {
+        act('tunnel-evidence'); act('maintenance-cache');
+        const smg = game.weapons.states.find(state => state.definition.id === 'hornet'); smg.ammo = 2; act('maintenance-cache');
+        check('maintenance reward is suppressed and single-use', game.weapons.suppressedIds.has('hornet') && smg.ammo === 2 && f.evidence.includes('tunnel-evidence'));
+      } else { act('blue-cache'); check('Blue Door supplies persist once', f.flags['blue-cache']); }
+      for (const unit of game.encounters.units) unit.enemy.damage(1000, game.player.position, 'head');
+      game.player.position.set(0, -3, -140); act('echo-junction'); f.quietTime = 4; game.player.damageCooldown = 0;
+      f.saveCheckpoint(); const cp = game.saves.mission('underground-signal').checkpoint;
+      f.restart(); f.restore(cp);
+      check(`${route}: checkpoint retains route and rewards`, f.flags[route] && f.flags['echo-complete'] && (route !== 'route-maintenance' || game.weapons.suppressedIds.has('hornet')));
+    }
+  } finally { game.saves.importJSON(saved); await game.startMission('silent-landing'); beginBriefing(); game.menu(); }
+  check('Echo Tunnels capture no errors', errors.length === 0); return results;
+};
+
 window.runUndergroundMapIntegration = async () => {
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   const saved = game.saves.exportJSON(), settings = { ...game.settings.value };

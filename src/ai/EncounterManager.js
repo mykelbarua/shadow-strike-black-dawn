@@ -32,7 +32,7 @@ export class EncounterManager {
         const eligible = !this.game.flow?.canActivate || this.game.flow.canActivate(unit);
         if (inStage && eligible && distance < (unit.spawn.trigger || 26)) this.activate(unit);
       }
-      while (this.active.length > MAX_ACTIVE_ENEMIES) this.deactivate(this.active[this.active.length - 1]);
+      while (this.active.length > Math.min(MAX_ACTIVE_ENEMIES, this.game.flow?.activeBudget ?? MAX_ACTIVE_ENEMIES)) this.deactivate(this.active[this.active.length - 1]);
     }
     for (const unit of this.active) {
       // Keep simulating until the death fall has settled so the topple is
@@ -104,7 +104,7 @@ export class EncounterManager {
         const eligible = !this.game.flow?.canActivate || this.game.flow.canActivate(unit);
         if (unit.stage <= this.stage && eligible && distance < (unit.spawn.trigger || 26)) this.activate(unit);
       }
-      while (this.active.length > MAX_ACTIVE_ENEMIES) this.deactivate(this.active[this.active.length - 1]);
+      while (this.active.length > Math.min(MAX_ACTIVE_ENEMIES, this.game.flow?.activeBudget ?? MAX_ACTIVE_ENEMIES)) this.deactivate(this.active[this.active.length - 1]);
     }
     this.game.enemies = this.active.map(unit => unit.enemy);
   }

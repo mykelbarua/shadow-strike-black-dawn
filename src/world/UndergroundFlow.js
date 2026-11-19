@@ -4,13 +4,14 @@ import { CRASH_ITEMS, CRASH_STAGES, crashLoadout, insideTractionHazard, applyCra
 import { hasLineOfSight, overlaps } from './Collision.js';
 import { PLATFORM_STAGE, PLATFORM_ITEMS } from './PlatformZero.js';
 import { undergroundFloor, discoverAreas, refreshUndergroundNavigation } from './UndergroundNavigation.js';
+import { ECHO_STAGE, ECHO_ITEMS, chooseTunnel, inEchoGas } from './EchoTunnels.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
     super(game);
     this.cues = [];
-    this.stages = [...CRASH_STAGES, PLATFORM_STAGE];
-    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS].map(item => ({ ...item }));
+    this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE];
+    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS].map(item => ({ ...item }));
     this.openingKey = event => {
       if (event.code === 'Escape' && game.state === 'cinematic') {
         event.preventDefault(); game.pause();
@@ -29,6 +30,7 @@ export class UndergroundFlow extends MissionFlow {
     this.sequence?.cancel(); this.stopCues();
     this.ready = false; this.openingPaused = false;
     this.game.level.setPostCrash(true);
+    Object.assign(this.flags, this.game.saves.mission(this.game.mission.id).choices);
     this.game.level.syncSurvival(this.flags);
     this.hazardCooldown = 0; this.tagTime = 0; this.knownAreas = new Set();
     for (const tag of this.game.level.platformTags) tag.visible = false;
@@ -37,6 +39,8 @@ export class UndergroundFlow extends MissionFlow {
 
   prepareLoadout(restoring = false) {
     const g = this.game, ids = crashLoadout(this.flags['recovery-case']);
+    if (this.flags['maintenance-cache']) ids.splice(1, 0, 'hornet');
+    g.weapons.suppressedIds = new Set(this.flags['maintenance-cache'] ? ['hornet'] : []);
     g.weapons.equipped = ids.map(id => g.weapons.states.findIndex(state => state.definition.id === id));
     g.weapons.slot = 0;
     g.player.model.setWeapon(g.weapons.current.definition.kind);
@@ -142,16 +146,29 @@ export class UndergroundFlow extends MissionFlow {
     }
     if (!item) return;
     if (PLATFORM_ITEMS.some(entry => entry.id === item.id) && this.stage < 3) return;
+    if (ECHO_ITEMS.some(entry => entry.id === item.id) && this.stage < 4) return;
+    if (item.type === 'route') {
+      if (!chooseTunnel(this.flags, item.id)) return;
+      g.saves.setMission(g.mission.id, { choices: { ...g.saves.mission(g.mission.id).choices, [item.id]: true } });
+      g.ui.showToast(item.id === 'route-blue' ? 'Blue Door selected. Gas cycles: wait for teal or keep to the right walkway.' : 'Maintenance route selected. Follow the cyan lamps to the junction.');
+      return;
+    }
     if (item.type === 'platform-exit' && !g.encounters.stageClear(3)) { g.ui.showToast('Secure the transfer hall before opening decontamination.'); return; }
     if (!applyCrashInteraction(this, item.id)) return;
+    if (item.type === 'echo-supply') { g.weapons.resupply('pistol', 18); g.player.health = Math.min(100, g.player.health + 20); }
+    if (item.type === 'suppressed') {
+      const smg = g.weapons.states.find(state => state.definition.id === 'hornet'); smg.ammo = 32; smg.reserve = 64;
+      this.prepareLoadout(true); g.ui.showToast('Suppressed Hornet recovered. Reduced report and seven-metre hearing radius.');
+    }
+    if (item.type === 'junction') { this.flags['echo-complete'] = true; this.pendingCheckpoint = true; g.ui.radio('VALE: Shelter lights. Someone survived down here.', 7); }
     if (item.type === 'camera') { this.tagTime = 8; g.ui.showToast('Transfer cameras disabled. Local patrol tags available for eight seconds.'); }
     if (item.type === 'lights') g.ui.showToast('Emergency lighting selected. Patrol visibility reduced.');
     if (item.type === 'recording') {
       this.evidence.push(item.id);
       g.saves.setMission(g.mission.id, { evidence: [...new Set([...g.saves.mission(g.mission.id).evidence, ...this.evidence])] });
-      g.ui.radio('RESEARCH LOG: Helios does not demand obedience. It implants the memory of choosing it. Medical transfers remain conscious during induction.', 11);
+      g.ui.radio(item.id === 'tunnel-evidence' ? 'TRANSFER LEDGER: subjects remember volunteering only after induction. Maintenance staff were ordered to erase the original consent forms.' : 'RESEARCH LOG: Helios does not demand obedience. It implants the memory of choosing it. Medical transfers remain conscious during induction.', 11);
     }
-    if (item.type === 'platform-exit') { this.pendingCheckpoint = true; g.ui.radio('VALE: Decontamination secured. The next service tunnel leads toward the signal.', 8); }
+    if (item.type === 'platform-exit') { this.stage = 4; this.pendingCheckpoint = true; g.ui.radio('VALE: Decontamination secured. The next service tunnel leads toward the signal.', 8); }
     if (item.type === 'radio') g.ui.radio('VALE: Radio damaged. Maya’s last packet is cached: follow service access to Platform Zero.', 8);
     if (item.type === 'hatch') g.ui.showToast(`Access released. ${g.input.bindingLabel('crouch')} to crouch beneath the beam.`, 5);
     if (item.type === 'breaker') g.ui.showToast('Traction power isolated. The amber rail strip is safe.');
@@ -184,10 +201,11 @@ export class UndergroundFlow extends MissionFlow {
       hazards: !this.flags['traction-breaker'] && p.z > -35 ? [{ x: 0, y: 0, z: -22.4, name: 'LIVE RAIL' }] : [] };
   }
 
-  get activeBudget() { return this.stage < 3 ? 4 : 10; }
+  get activeBudget() { return this.stage < 3 || this.stage === 4 ? 4 : 10; }
   canActivate(unit) {
     if (Math.abs((unit.spawn.y || 0) - this.game.player.position.y) > 4) return false;
     if (!unit.spawn.section) return true;
+    if (unit.spawn.section === 'echo') return this.stage >= 4 && this.game.player.position.z < -96 && this.game.player.position.x > 0;
     if (this.stage < 3 || this.game.player.position.z >= -30) return false;
     return hasLineOfSight({ x: unit.spawn.x, y: (unit.spawn.y || 0) + 1.6, z: unit.spawn.z }, this.game.player.eye, this.game.level.colliders)
       || Math.hypot(unit.spawn.x - this.game.player.position.x, unit.spawn.z - this.game.player.position.z) < 8;
@@ -204,6 +222,7 @@ export class UndergroundFlow extends MissionFlow {
     if (boxes.some(box => overlaps(snapshot.player, 0.3, 1.78, box))) throw new Error('Checkpoint intersects crash geometry.');
     g.level.syncSurvival(snapshot.flags);
     super.restore(snapshot);
+    Object.assign(this.flags, g.saves.mission(g.mission.id).choices);
     this.equipment = [...snapshot.equipment]; this.battery = snapshot.battery;
     this.prepareLoadout(true); this.quietTime = 0; this.pendingCheckpoint = false;
     refreshUndergroundNavigation(g);
@@ -234,6 +253,14 @@ export class UndergroundFlow extends MissionFlow {
     if (g.input.consumeAction('flashlight')) this.light.visible = !this.light.visible;
     this.light.position.copy(p.eye); this.light.target.position.copy(p.eye).addScaledVector(g.camera.forward, 20);
     this.hazardCooldown = Math.max(0, this.hazardCooldown - dt);
+    if (this.stage >= 4 && p.position.z < -96 && !this.flags['echo-interference']) {
+      this.flags['echo-interference'] = true;
+      g.ui.radio('MAYA / SIGNAL BREAKUP: Blue door… no, keep the old signs. VALE: Signal is unreliable. Follow the physical route markings.', 7);
+    }
+    if (inEchoGas(p.position, g.time) && !this.equipment.includes('mask') && this.hazardCooldown === 0) {
+      p.takeDamage(8); this.hazardCooldown = 1.5; g.ui.damage();
+      g.ui.showToast('Vent discharge. Wait for teal lamps or use the clear right walkway.');
+    }
     if (insideTractionHazard(p.position, this.flags['traction-breaker']) && this.hazardCooldown === 0) {
       p.takeDamage(14); g.ui.damage(); g.audio.hurt(); this.hazardCooldown = 1.2;
       g.ui.showToast('Live traction rail. Use the side walkway or isolate power.');

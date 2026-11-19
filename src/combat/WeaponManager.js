@@ -121,8 +121,10 @@ export class WeaponManager {
     if (!hitAny && wallPoint) g.effects.impact(wallPoint, wallMetal);
     g.effects.flash(this.muzzle); g.effects.shell(this.muzzle, g.camera.right);
     g.camera.kick(definition.recoil); g.player.model.recoil = 0.07;
-    g.audio.shot(definition.kind);
-    for (const enemy of g.enemies) enemy.hear(g.player.position, definition.soundRadius);
+    const suppressed = this.suppressedIds?.has(definition.id);
+    if (suppressed) { g.audio.noise(0.08, 0.25, 900); g.audio.tone(120, 0.06, 0.04); }
+    else g.audio.shot(definition.kind);
+    for (const enemy of g.enemies) enemy.hear(g.player.position, suppressed ? 7 : definition.soundRadius);
   }
   meleeAttack(definition) {
     const g = this.game;

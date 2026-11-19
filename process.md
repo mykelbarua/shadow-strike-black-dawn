@@ -309,6 +309,18 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limitations:** Discovery is coarse authored-area discovery rather than a per-pixel fog-of-war system; the active objective remains mission intelligence. Layout/physical-device visual acceptance and FPS remain outstanding.
 
-**Commit:** this step — `feat(navigation): add level-3 underground mission map`. **Remote:** none. **Next:** Step 6 — Echo Tunnels.
+**Commit:** `eaa60f0` — `feat(navigation): add level-3 underground mission map`. **Remote:** none. **Next:** Step 6 — Echo Tunnels.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 6 — The Echo Tunnels ✅
+
+**Implemented/files:** `EchoTunnels.js` authors the descending connector, flooded floor, signed Blue Door and maintenance lanes, cycling gas with a clear walkway, two bounded ambush units, supplies, transfer ledger, suppressed Hornet reward and common shelter junction. `UndergroundFlow.js` persists exclusive route commitment outside checkpoints, merges committed choices after restore, and preserves single-use rewards. `WeaponManager.js` applies the suppressed reward’s quieter report and seven-metre hearing radius. Encounter budget enforcement now follows the four-unit tunnel cap on both activation and update.
+
+**Tests/result:** 68/68 Node tests; production build passed; all 273 sequential browser checks at 390×844 passed, zero captured errors. Eleven Echo checks cover both routes, gear-free gas bypass, exclusivity, rewards and checkpoint restore. Initial full-chain tool timeout was inconclusive; reran with persisted per-suite results and confirmed completion. Corrected route-fixture endpoint tolerance and included the Blue Door lateral junction handoff.
+
+**Limitations:** Branch lengths and the 25–35 minute mission duration remain design targets, not measured playtime. Interference is subtitle/audio narrative rather than obscuring the navigation or flashing the screen. Visual/physical-device acceptance remains outstanding.
+
+**Commit:** this step — `feat(level-3): implement echo tunnels and route choice`. **Remote:** none. **Next:** Step 7 — survivors.
 
 **Committed locally. Nothing was pushed.**
