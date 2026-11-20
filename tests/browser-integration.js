@@ -19,6 +19,38 @@ const resetProgress = () => {
   game.saves.persist();
 };
 
+window.runFieldSuppliesIntegration = async () => {
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON();
+  try {
+    resetProgress();
+    for (const id of ['silent-landing', 'broken-district', 'underground-signal']) {
+      await game.startMission(id); beginBriefing();
+      if (game.flow.sequence) { game.flow.skipOpening(); game.flow.continueOpening(); }
+      const f = game.flow, cache = f.items.find(item => item.type === 'ammo-cache');
+      for (const index of game.weapons.equipped) game.weapons.states[index].reserve = game.weapons.states[index].definition.reserveLimit;
+      f.currentItem = cache; f.interact();
+      check(`${id}: full cache remains available`, !f.flags[cache.id] && !f.pickups.includes(cache.id) && cache.mesh.visible);
+      const state = game.weapons.current; state.reserve -= 30;
+      f.currentItem = cache; f.interact();
+      check(`${id}: cache supplies carried gun and disappears once`, state.reserve === state.definition.reserveLimit && (f.flags[cache.id] || f.pickups.includes(cache.id)) && !cache.mesh.visible);
+    }
+    const f = game.flow;
+    for (const id of ['recover-atlas', 'recover-rapier', 'recover-cyclone']) {
+      const item = f.items.find(entry => entry.id === id);
+      game.player.position.set(item.x, item.y, item.z + 1.6); game.player.velocity.set(0, 0, 0); window.advanceFrames(1);
+      check(`${id}: labeled gun is reachable through proximity targeting`, f.currentItem?.id === id && item.mesh.visible);
+      game.input.pressAction('interact'); window.advanceFrames(1);
+      check(`${id}: gun equips with ammunition`, game.weapons.current.definition.id === item.weaponId && game.weapons.current.reserve > 0 && !item.mesh.visible);
+    }
+    game.player.position.set(0, -3, -149);
+    const cp = f.snapshot(), equipped = game.weapons.equipped.map(index => game.weapons.states[index].definition.id).join();
+    f.restart(); f.restore(cp);
+    check('new guns and consumed caches restore by id without duplicate pickups', game.weapons.equipped.map(index => game.weapons.states[index].definition.id).join() === equipped && f.items.filter(item => item.type === 'field-gun').every(item => !item.mesh.visible));
+  } finally { game.saves.importJSON(saved); await game.startMission('silent-landing'); beginBriefing(); game.menu(); }
+  check('expanded supplies capture no errors', errors.length === 0); return results;
+};
+
 window.runWeaponsIntegration = async () => {
   const results = [], check = (name, pass, details = '') => results.push({ name, pass: Boolean(pass), details });
   resetProgress();
@@ -52,10 +84,11 @@ window.runWeaponsIntegration = async () => {
   // Typed resupply fills matching reserves within their limits only.
   const breacher = states.find(state => state.definition.id === 'breacher');
   const vigil = states.find(state => state.definition.id === 'vigil');
-  breacher.reserve = 34; states[0].reserve = 30; vigil.reserve = 15;
+  for (const state of states) state.reserve = state.definition.reserveLimit;
+  breacher.reserve -= 2; states[0].reserve -= 120; vigil.reserve = 15;
   const shells = game.weapons.resupply('shell', 20), rifleRounds = game.weapons.resupply('rifle', 500), sniperRounds = game.weapons.resupply('sniper', 10);
-  check('shell resupply fills to the shell limit', shells === 2 && breacher.reserve === 36);
-  check('rifle resupply respects the rifle limit', rifleRounds === 120 && states[0].reserve === 150);
+  check('shell resupply fills to the shell limit', shells === 2 && breacher.reserve === breacher.definition.reserveLimit);
+  check('rifle resupply respects the rifle limit', rifleRounds === 120 && states[0].reserve === states[0].definition.reserveLimit);
   check('sniper resupply absorbs only its request', sniperRounds === 10 && vigil.reserve === 25);
   // Checkpoint serialization of every gun state.
   for (const [index, state] of states.entries()) {
@@ -762,7 +795,7 @@ window.runSurvivalIntegration = async () => {
     game.ui.root.querySelector('[data-action="skip-recap"]').click();
     game.flow.skipOpening(); game.flow.continueOpening(); window.advanceFrames(1);
     const flow = game.flow, level = game.level;
-    check('crash starts with limited pistol, blade and field equipment', game.weapons.current.definition.id === 'vesper' && game.weapons.current.ammo === 8 && game.weapons.current.reserve === 16 && game.weapons.equipped.length === 2 && flow.equipment.includes('bandage'));
+    check('crash starts with limited pistol, blade and field equipment', game.weapons.current.definition.id === 'vesper' && game.weapons.current.ammo === 12 && game.weapons.current.reserve === 48 && game.weapons.equipped.length === 2 && flow.equipment.includes('bandage'));
     const act = id => { flow.currentItem = flow.items.find(item => item.id === id); flow.interact(); };
     const wall = { x: 0, y: 0, z: -19 };
     moveCapsule(wall, 0, -2.5, 0.32, 1.78, level.colliders, level.bounds);
@@ -1072,7 +1105,7 @@ window.runIntegration = () => {
   game.input.fire = true; window.advanceFrames(1); game.input.fire = false; window.advanceFrames(20);
   check('pistol fires once per press', game.weapons.current.ammo === 11 && game.weapons.shots === 1);
   tap('KeyR'); check('reload starts', game.weapons.current.reloading);
-  window.advanceFrames(120); check('reload transfers reserve ammunition', game.weapons.current.ammo === 12 && game.weapons.current.reserve === 59);
+  window.advanceFrames(120); check('reload transfers reserve ammunition', game.weapons.current.ammo === 12 && game.weapons.current.reserve === game.weapons.current.definition.reserve - 1);
   tap('Digit1'); tap('KeyB'); check('rifle changes to semi', game.weapons.current.mode === 'SEMI');
   tap('KeyB'); check('rifle changes to burst', game.weapons.current.mode === 'BURST');
   game.input.fire = true; window.advanceFrames(35); game.input.fire = false; window.advanceFrames(1);

@@ -114,6 +114,9 @@ export class AudioManager {
       sniper: { dur: 0.34, gain: 2.3, hp: 500, tone: [75, 0.28, 0.3, 'triangle', 30] },
       lmg: { dur: 0.18, gain: 1.7, hp: 600, tone: [100, 0.15, 0.26, 'triangle', 40] },
       melee: { dur: 0.09, gain: 0.5, hp: 1200, tone: [300, 0.08, 0.08, 'sine', 140] },
+      carbine: { dur: 0.15, gain: 1.5, hp: 760, tone: [155, 0.12, 0.22, 'triangle', 55] },
+      autoshotgun: { dur: 0.25, gain: 2, hp: 460, tone: [100, 0.2, 0.28, 'triangle', 38] },
+      machinepistol: { dur: 0.1, gain: 1.25, hp: 940, tone: [225, 0.08, 0.16, 'triangle', 80] },
     };
     const p = profiles[profile] || profiles.rifle;
     this.noise(p.dur, p.gain * volume, p.hp, pan);

@@ -1,6 +1,6 @@
 import { MissionFlow } from './MissionFlow.js';
 import { MissionSequence, signalOpening } from './MissionSequence.js';
-import { CRASH_ITEMS, CRASH_STAGES, crashLoadout, insideTractionHazard, applyCrashInteraction } from './UndergroundSurvival.js';
+import { CRASH_ITEMS, CRASH_STAGES, insideTractionHazard, applyCrashInteraction } from './UndergroundSurvival.js';
 import { hasLineOfSight, overlaps } from './Collision.js';
 import { PLATFORM_STAGE, PLATFORM_ITEMS } from './PlatformZero.js';
 import { undergroundFloor, discoverAreas, refreshUndergroundNavigation } from './UndergroundNavigation.js';
@@ -14,6 +14,7 @@ import { FALSE_MAYA_STAGE, FALSE_MAYA_ITEM, FALSE_MAYA_BEATS, recordRevelation, 
 import { KADE_STAGE, KADE_ITEMS, KADE_PHASES } from './WardenKade.js';
 import { RELAY_STAGE, RELAY_ITEM, RELAY_OPTIONS, relayOutcome, commitRelay } from './FinalRelay.js';
 import { ENDING_STAGE, ENDING_ITEM, ENDING_BEATS, undergroundReport } from './UndergroundEnding.js';
+import { FIELD_SUPPLIES, FIELD_GUNS, buildFieldSupplies, refillCache, recoveredLoadout } from './FieldSupplies.js';
 
 export class UndergroundFlow extends MissionFlow {
   constructor(game) {
@@ -26,7 +27,8 @@ export class UndergroundFlow extends MissionFlow {
       { id: 'battery-crate', type: 'battery', label: 'Replace flashlight battery', x: -5, y: -3, z: -147 },
     ];
     this.stages = [...CRASH_STAGES, PLATFORM_STAGE, ECHO_STAGE, SURVIVOR_STAGE, SIGNAL_STAGE, BREACH_STAGE, FALSE_MAYA_STAGE, KADE_STAGE, RELAY_STAGE, ENDING_STAGE];
-    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...BREACH_ITEMS, FALSE_MAYA_ITEM, ...KADE_ITEMS, RELAY_ITEM, ENDING_ITEM, ...this.itemsGear].map(item => ({ ...item }));
+    this.items = [...CRASH_ITEMS, ...PLATFORM_ITEMS, ...ECHO_ITEMS, ...SURVIVOR_ITEMS, ...SIGNAL_ITEMS, ...BREACH_ITEMS, FALSE_MAYA_ITEM, ...KADE_ITEMS, RELAY_ITEM, ENDING_ITEM, ...this.itemsGear, ...FIELD_SUPPLIES['underground-signal'], ...FIELD_GUNS].map(item => ({ ...item }));
+    buildFieldSupplies(game.level, this.items.filter(item => ['ammo-cache', 'field-gun'].includes(item.type)));
     this.openingKey = event => {
       if (event.code === 'Escape' && game.state === 'cinematic') {
         event.preventDefault(); game.pause();
@@ -57,19 +59,41 @@ export class UndergroundFlow extends MissionFlow {
   }
 
   prepareLoadout(restoring = false) {
-    const g = this.game, ids = crashLoadout(this.flags['recovery-case']);
-    if (this.flags['maintenance-cache']) ids.splice(1, 0, 'hornet');
+    const g = this.game, ids = recoveredLoadout(this.flags, g.saves.mission(g.mission.id).choices);
     g.weapons.suppressedIds = new Set(this.flags['maintenance-cache'] ? ['hornet'] : []);
-    const choices = g.saves.mission(g.mission.id).choices;
-    const given = Object.keys(choices).find(id => id.startsWith('given-') && choices[id]);
-    g.weapons.equipped = ids.filter(id => given !== `given-${id}`).map(id => g.weapons.states.findIndex(state => state.definition.id === id));
+    g.weapons.equipped = ids.map(id => g.weapons.states.findIndex(state => state.definition.id === id)).filter(index => index >= 0);
     g.weapons.slot = 0;
     g.player.model.setWeapon(g.weapons.current.definition.kind);
     if (!restoring) {
       const pistol = g.weapons.states.find(state => state.definition.id === 'vesper');
-      pistol.ammo = 8; pistol.reserve = 16; g.player.armor = 20;
+      pistol.ammo = 12; pistol.reserve = 48; g.player.armor = 20;
       for (const state of g.weapons.states) if (!ids.includes(state.definition.id)) { state.ammo = 0; state.reserve = 0; }
     }
+  }
+
+  recordCarriedWeapons() {
+    for (const key of Object.keys(this.flags)) if (key.startsWith('carried-')) delete this.flags[key];
+    for (const index of this.game.weapons.equipped) this.flags[`carried-${this.game.weapons.states[index].definition.id}`] = true;
+  }
+
+  recoverGun(id, ammunition) {
+    const g = this.game, index = g.weapons.states.findIndex(state => state.definition.id === id);
+    if (index < 0 || g.saves.mission(g.mission.id).choices[`given-${id}`]) { g.ui.showToast('That weapon was committed to the survivors.'); return false; }
+    const state = g.weapons.states[index], sidearm = state.definition.category === 'Pistol';
+    const slots = g.weapons.equipped.filter(slot => !g.weapons.states[slot].definition.melee && (g.weapons.states[slot].definition.category === 'Pistol') === sidearm);
+    if (!g.weapons.equipped.includes(index)) {
+      if (slots.length >= (sidearm ? 1 : 2)) {
+        const replaced = slots.includes(g.weapons.equipped[g.weapons.slot]) ? g.weapons.equipped[g.weapons.slot] : slots[0];
+        g.weapons.equipped = g.weapons.equipped.filter(slot => slot !== replaced);
+      }
+      g.weapons.equipped.unshift(index);
+    }
+    state.ammo = ammunition?.ammo ?? state.definition.magazineSize;
+    state.reserve = ammunition?.reserve ?? state.definition.reserve;
+    g.weapons.slot = g.weapons.equipped.indexOf(index); state.reloadTime = 0; state.cooldown = 0;
+    g.player.model.setWeapon(state.definition.kind); this.recordCarriedWeapons();
+    g.ui.showToast(`${state.definition.name} recovered · ${state.ammo} loaded / ${state.reserve} reserve.`);
+    return true;
   }
 
   beginOpening(withRecap) {
@@ -174,7 +198,17 @@ export class UndergroundFlow extends MissionFlow {
       }
       return;
     }
-    if (!item) return;
+    if (!item || this.flags[item.id]) return;
+    if (item.type === 'ammo-cache') {
+      const rounds = refillCache(g.weapons, item.ammunition);
+      if (!rounds) { g.ui.showToast('Carried ammunition is full. Cache left for later.'); return; }
+      this.flags[item.id] = true; item.mesh.visible = false;
+      g.ui.showToast(`Ammunition recovered: ${rounds} rounds for carried weapons.`); return;
+    }
+    if (item.type === 'field-gun') {
+      if (!this.recoverGun(item.weaponId)) return;
+      this.flags[item.id] = true; item.mesh.visible = false; return;
+    }
     if (item.type === 'ending') { if (relayOutcome(g.saves.mission(g.mission.id).choices) && this.flags['kade-defeated']) this.beginSequence(ENDING_BEATS, 'ending'); else g.ui.showToast('Commit a relay outcome before boarding the elevator.'); return; }
     if (item.type === 'final-relay') { this.offerRelay(); return; }
     if (item.type === 'kade-panel') {
@@ -225,8 +259,8 @@ export class UndergroundFlow extends MissionFlow {
     if (!applyCrashInteraction(this, item.id)) return;
     if (item.type === 'echo-supply') { g.weapons.resupply('pistol', 18); g.player.health = Math.min(100, g.player.health + 20); }
     if (item.type === 'suppressed') {
-      const smg = g.weapons.states.find(state => state.definition.id === 'hornet'); smg.ammo = 32; smg.reserve = 64;
-      this.prepareLoadout(true); g.ui.showToast('Suppressed Hornet recovered. Reduced report and seven-metre hearing radius.');
+      this.recoverGun('hornet', { ammo: 32, reserve: 128 });
+      g.weapons.suppressedIds.add('hornet');
     }
     if (item.type === 'junction') { this.stage = 5; this.flags['echo-complete'] = true; this.pendingCheckpoint = true; g.ui.radio('VALE: Shelter lights. Someone survived down here.', 7); }
     if (item.type === 'camera') { this.tagTime = 8; g.ui.showToast('Transfer cameras disabled. Local patrol tags available for eight seconds.'); }
@@ -245,10 +279,7 @@ export class UndergroundFlow extends MissionFlow {
       this.pendingCheckpoint = true;
     }
     if (item.type === 'weapon') {
-      const rifle = g.weapons.states.find(state => state.definition.id === 'kestrel');
-      rifle.ammo = 24; rifle.reserve = 45;
-      this.prepareLoadout(true); this.pendingCheckpoint = true;
-      g.ui.showToast('Kestrel AR-4 recovered. Regroup when the area is quiet.');
+      this.recoverGun('kestrel', { ammo: 30, reserve: 120 }); this.pendingCheckpoint = true;
     }
     if (item.type === 'bandage') {
       g.player.health = Math.min(100, g.player.health + 35);
@@ -307,7 +338,7 @@ export class UndergroundFlow extends MissionFlow {
     ];
     this.decision.open('THE SURVIVORS', 'Voss is a former transit medic. Tomas remembers signing consent forms twice. Nia remembers a sun that never rose. They ask whether you will help them leave, keep moving, or leave a weapon.', options, id => {
       if (id !== 'survivors-handoff') { this.commitSurvivors(id); return; }
-      const primaries = g.weapons.equipped.map(index => g.weapons.states[index]).filter(state => !['pistol', 'melee'].includes(state.definition.kind));
+      const primaries = g.weapons.equipped.map(index => g.weapons.states[index]).filter(state => !['Pistol', 'Melee'].includes(state.definition.category));
       if (!primaries.length) { g.ui.showToast('No primary available to hand over. Your pistol and blade stay with you.'); return; }
       this.decision.open('WEAPON HANDOFF', 'Choose one primary. Confirming removes it from carried equipment once.', primaries.map(state => ({ id: state.definition.id, label: state.definition.name, confirm: `Give ${state.definition.name} to Voss.` })), weaponId => this.commitSurvivors(id, weaponId));
     });
@@ -359,6 +390,7 @@ export class UndergroundFlow extends MissionFlow {
   stunSubject(subject) { subject.outcome = 'stunned'; subject.model.rig.rotation.x = .45; }
 
   snapshot() {
+    this.recordCarriedWeapons();
     const flags = { ...this.flags };
     for (const subject of this.game.level.subjects) flags[`${subject.id}-${subject.outcome}`] = true;
     return { ...super.snapshot(), flags, version: 2, equipment: [...this.equipment, ...this.gear.encode()], battery: this.battery };
@@ -384,7 +416,9 @@ export class UndergroundFlow extends MissionFlow {
     }
     g.level.kade.reset();
     if (this.flags['kade-defeated']) { g.level.kade.health = 0; g.level.kade.finished = true; }
-    this.prepareLoadout(true); this.quietTime = 0; this.pendingCheckpoint = false;
+    this.prepareLoadout(true);
+    for (const item of this.items) if (item.mesh) item.mesh.visible = !this.flags[item.id];
+    this.quietTime = 0; this.pendingCheckpoint = false;
     refreshUndergroundNavigation(g);
   }
 
@@ -453,7 +487,7 @@ export class UndergroundFlow extends MissionFlow {
     for (const item of this.items) {
       if (this.flags[item.id]) continue;
       const distance = Math.hypot(p.position.x - item.x, p.position.z - item.z, p.position.y - item.y);
-      if (distance < 9 && !this.discovered.some(entry => entry.id === item.id)) this.discovered.push({ id: item.id, type: item.type === 'weapon' || item.type === 'bandage' ? 'supply' : 'evidence', x: item.x, y: item.y, z: item.z });
+      if (distance < 9 && !this.discovered.some(entry => entry.id === item.id)) this.discovered.push({ id: item.id, type: ['weapon', 'bandage', 'ammo-cache', 'field-gun'].includes(item.type) ? 'supply' : 'evidence', x: item.x, y: item.y, z: item.z });
       if (distance < closest && hasLineOfSight(p.eye, { x: item.x, y: item.y + 0.8, z: item.z }, g.level.colliders)) { closest = distance; this.currentItem = item; }
     }
     const key = g.input.touchMode ? 'TAP INTERACT' : `[ ${g.input.bindingLabel('interact')} ]`;

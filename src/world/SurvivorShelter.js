@@ -12,7 +12,7 @@ export function commitSurvivor(choices, id) {
 }
 export function handoffWeapon(states, equipped, weaponId) {
   const index = states.findIndex(state => state.definition.id === weaponId);
-  if (!equipped.includes(index) || ['pistol', 'melee'].includes(states[index]?.definition.kind)) return null;
+  if (!equipped.includes(index) || ['Pistol', 'Melee'].includes(states[index]?.definition.category)) return null;
   return equipped.filter(entry => entry !== index);
 }
 export function buildShelter(level) {

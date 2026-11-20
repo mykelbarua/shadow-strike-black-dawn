@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hasLineOfSight, overlaps } from './Collision.js';
+import { FIELD_SUPPLIES, refillCache } from './FieldSupplies.js';
 
 export const DISTRICT_STAGES = [
   { title: 'District Entrance', objective: 'Pass the evacuation checkpoint', x: 0, y: 0, z: 43, radio: 'ROOK / RECORDED: Arin, if you hear this, I am already inside. Aster Ward was evacuated in six hours. Nobody tested the water.' },
@@ -31,7 +32,7 @@ export class MissionFlow {
     this.pendingCheckpoint = false; this.quietTime = 0; this.prompt = ''; this.currentItem = null;
     this.stages = this.game.mission.id === 'broken-district' ? DISTRICT_STAGES : [];
     this.game.mission.stage = 0;
-    this.items = this.stages.length ? ITEMS.map(item => ({ ...item })) : [];
+    this.items = [...(this.stages.length ? ITEMS : []), ...(this.game.mission.id === 'underground-signal' ? [] : FIELD_SUPPLIES[this.game.mission.id] || [])].map(item => ({ ...item }));
     this.addProps();
   }
   restart() {
@@ -44,7 +45,7 @@ export class MissionFlow {
   addProps() {
     const g = this.game; if (!g.level) return;
     for (const item of this.items) {
-      const material = item.type === 'supply' ? g.level.teal : item.type === 'alarm' ? g.level.rust : g.level.sand;
+      const material = ['supply', 'ammo-cache'].includes(item.type) ? g.level.teal : item.type === 'alarm' ? g.level.rust : g.level.sand;
       item.mesh = g.level.box(item.x, item.y + 0.65, item.z, 0.65, 1.3, 0.55, material);
       g.level.label(item.type.toUpperCase(), item.x, item.y + 1.55, item.z + 0.3, 1.8, 0.32);
     }
@@ -77,7 +78,7 @@ export class MissionFlow {
     for (const item of this.items) {
       if (this.pickups.includes(item.id) || this.evidence.includes(item.id) || this.flags[item.id]) continue;
       const distance = Math.hypot(p.position.x - item.x, p.position.z - item.z, p.position.y - (item.y || 0));
-      if (distance < 12 && !this.discovered.some(entry => entry.id === item.id)) this.discovered.push({ id: item.id, type: item.type === 'supply' ? 'supply' : 'evidence', x: item.x, z: item.z });
+      if (distance < 12 && !this.discovered.some(entry => entry.id === item.id)) this.discovered.push({ id: item.id, type: ['supply', 'ammo-cache'].includes(item.type) ? 'supply' : 'evidence', x: item.x, z: item.z });
       if (distance < closest && hasLineOfSight({ x: p.position.x, y: p.position.y + 1, z: p.position.z }, { x: item.x, y: item.y + 1, z: item.z }, g.level.colliders)) { closest = distance; this.currentItem = item; }
     }
     this.prompt = this.currentItem ? `${g.input.touchMode ? 'TAP INTERACT' : `[ ${g.input.bindingLabel('interact')} ]`} ${this.currentItem.label}` : '';
@@ -107,10 +108,12 @@ export class MissionFlow {
       if (g.encounters) g.encounters.alarmDisabled = true;
       g.ui.showToast('Alarm relay disabled. No further squad calls through this post.');
     }
-    else if (item.type === 'supply') {
-      this.pickups.push(item.id); pHeal(g.player);
-      const absorbed = g.weapons.resupply(item.ammoType, item.ammoAmount);
-      g.ui.showToast(absorbed ? `Cache: vitals restored · ${absorbed} ${item.ammoType} rounds recovered.` : 'Cache: vitals restored. No carried weapon uses its ammunition.', 3.5);
+    else if (item.type === 'supply' || item.type === 'ammo-cache') {
+      const absorbed = item.ammunition ? refillCache(g.weapons, item.ammunition) : g.weapons.resupply(item.ammoType, item.ammoAmount * 2);
+      const healing = item.type === 'supply' && g.player.health < 100;
+      if (!absorbed && !healing) { g.ui.showToast('Carried ammunition is full or unmatched. Cache left for later.'); return; }
+      this.pickups.push(item.id); if (healing) pHeal(g.player);
+      g.ui.showToast(`Cache: ${absorbed} rounds recovered${healing ? ' · vitals restored' : ''}.`, 3.5);
     }
     if (item.mesh) item.mesh.visible = false;
   }

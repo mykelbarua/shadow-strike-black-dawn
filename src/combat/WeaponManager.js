@@ -156,9 +156,10 @@ export class WeaponManager {
   // Typed ammunition: only matching weapons absorb the amount, within limits.
   resupply(ammoType, amount) {
     let absorbed = 0;
-    for (const state of this.states) {
+    for (const index of this.equipped) {
+      const state = this.states[index];
       if (state.definition.melee || state.definition.ammoType !== ammoType) continue;
-      const take = Math.min(state.definition.reserveLimit - state.reserve, amount - absorbed);
+      const take = Math.max(0, Math.min(state.definition.reserveLimit - state.reserve, amount - absorbed));
       state.reserve += take; absorbed += take;
       if (absorbed >= amount) break;
     }

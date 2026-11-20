@@ -116,6 +116,9 @@ export class CharacterModel {
       sniper: { scale: 1.12, barrel: true, stock: true, sight: true, mag: 0.12, barrelZ: 0.5 },
       lmg: { scale: 1.05, barrel: true, stock: true, sight: false, mag: 0.3, barrelZ: 0.3 },
       melee: { scale: 1, barrel: false, stock: false, sight: false, mag: 0, barrelZ: 0.16 },
+      carbine: { scale: 0.92, barrel: true, stock: true, sight: true, mag: 0.26, barrelZ: 0.24 },
+      autoshotgun: { scale: 1.06, barrel: true, stock: true, sight: true, mag: 0.32, barrelZ: 0.32 },
+      machinepistol: { scale: 0.69, barrel: true, stock: false, sight: false, mag: 0.24, barrelZ: 0.14 },
     };
     const config = configs[kind] || configs.rifle;
     const melee = kind === 'melee';

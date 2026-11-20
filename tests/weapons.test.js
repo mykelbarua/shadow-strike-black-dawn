@@ -5,7 +5,7 @@ import { WEAPONS, WeaponState, AMMO_TYPES } from '../src/data/weapons.js';
 import { WeaponManager } from '../src/combat/WeaponManager.js';
 
 test('every weapon defines complete, valid ballistics data', () => {
-  assert.equal(WEAPONS.length, 9);
+  assert.equal(WEAPONS.length, 12);
   const ids = new Set();
   for (const weapon of WEAPONS) {
     assert.ok(!ids.has(weapon.id), 'unique id'); ids.add(weapon.id);
@@ -78,9 +78,12 @@ test('cycling and typed resupply respect equipped order and reserve limits', () 
   cyclePressed = true; mgr.update(0.016); assert.equal(cycle(), 'talon');
   cyclePressed = true; mgr.update(0.016); assert.equal(cycle(), 'kestrel', 'cycles back to the first weapon');
   mgr.update(0.016); assert.equal(cycle(), 'kestrel', 'no repeat cycling without a new press');
-  mgr.states.find(state => state.definition.id === 'breacher').reserve = 10;
-  const absorbed = mgr.resupply('shell', 50);
-  assert.equal(absorbed, 26, 'shotgun shells fill to its limit only');
-  assert.equal(mgr.states.find(state => state.definition.id === 'breacher').reserve, 36);
-  assert.equal(mgr.states.find(state => state.definition.id === 'kestrel').reserve, 150, 'rifle untouched by shells');
+  const breacher = mgr.states.find(state => state.definition.id === 'breacher');
+  breacher.reserve = 10;
+  assert.equal(mgr.resupply('shell', 50), 0, 'uncarried guns do not absorb pickups');
+  mgr.equipped.push(mgr.states.indexOf(breacher));
+  const absorbed = mgr.resupply('shell', 100);
+  assert.equal(absorbed, breacher.definition.reserveLimit - 10, 'shotgun shells fill to its limit only');
+  assert.equal(breacher.reserve, breacher.definition.reserveLimit);
+  assert.equal(mgr.states.find(state => state.definition.id === 'kestrel').reserve, 225, 'rifle untouched by shells');
 });

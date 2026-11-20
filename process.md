@@ -462,3 +462,21 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 **Result:** v0.4.0 local implementation and automated verification delivered. Unrelated parent changes and the pre-existing staged/unstaged approval-plan changes remain untouched. Dev/production roots run on 5191/5192. No remote operation.
 
 **Committed locally. Nothing was pushed.**
+
+# Arsenal and Connected Campaign Update
+
+## Step 0 — Baseline ✅
+
+Approved scope: three additional firearms, more carried ammunition and visible field supplies, then numbered Replay/Proceed actions with direct next-level entry. Baseline on `feat/underground-signal-local` at `0c9a655`: 81/81 Node tests and production build passed. Existing staged/unstaged approval-plan changes and unrelated parent projects are excluded. No remote operations. Proceeding autonomously through the approved three implementation commits.
+
+## Step 1 — Expanded Arsenal and Field Supplies ✅
+
+Added Atlas BC-6 burst carbine, Cyclone AS-8 automatic shotgun and Rapier MP-12 machine pistol, preserving the original nine registry positions. Added distinct procedural model/audio profiles; increased ordinary starting reserves approximately 50%, with capacities that also accommodate Story reserves. Level 3 starts with 12/48 pistol ammunition and recovers the rifle with 30/120. Ten visible ammunition caches across all missions refill matching carried weapons; full caches remain available. Three underground gun pickups enforce two primary/one sidearm slots, preserve survivor commitments and restore actual carried IDs/pickup state through existing checkpoint flags. Old checkpoints remain readable.
+
+Files: weapon data/model/audio/manager, MissionFlow, UndergroundFlow, SurvivorShelter, new FieldSupplies and tests.
+
+Verification: 85/85 Node tests; build passed; 181/181 focused sequential browser checks, zero captured errors. New supply suite 14/14 and expanded weapon suite 34/34. Corrected the new fixture’s missing mission ID before the successful run. Tests use deterministic frames; subjective combat balance and physical-device feel remain manual checks.
+
+Commit: this step — `feat(combat): expand arsenal and field ammunition`. Remote: none. Next: connected result actions.
+
+**Committed locally. Nothing was pushed.**
