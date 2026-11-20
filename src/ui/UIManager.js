@@ -40,7 +40,7 @@ export class UIManager {
       <div class="modal-backdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><div><div class="eyebrow">OPERATOR CONFIGURATION</div><h2 id="modal-title">SETTINGS</h2></div><button class="close-modal" aria-label="Close dialog" data-action="close">✕</button></header><div class="modal-body"></div><footer>All changes apply immediately. Settings are saved on this device.</footer></section></div>
       <div class="radio-subtitle" role="status" hidden><span>INCOMING / ENCRYPTED CHANNEL</span><p></p></div>
       <div class="damage-vignette" data-hud="damage"></div><div class="toast" role="status" hidden></div><div class="performance" data-hud="performance" hidden></div>
-      <footer class="buildbar"><span>SHADOW STRIKE <b>/</b> BLACK DAWN</span><span>PROCEDURAL EDITION <b>•</b> v0.4.0</span><span class="build-status"><i></i> SYSTEMS READY</span></footer>`;
+      <footer class="buildbar"><span>SHADOW STRIKE <b>/</b> BLACK DAWN</span><span>PROCEDURAL EDITION <b>•</b> v0.4.1</span><span class="build-status"><i></i> SYSTEMS READY</span></footer>`;
     this.refs = {};
     root.querySelectorAll('[data-hud]').forEach(element => this.refs[element.dataset.hud] = element);
     this.screens = [...root.querySelectorAll('[data-screen]')];

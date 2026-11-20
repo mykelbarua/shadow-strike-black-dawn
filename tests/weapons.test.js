@@ -41,6 +41,19 @@ function makeManager(loadout = ['kestrel', 'vesper']) {
   return { game, manager: new WeaponManager(game) };
 }
 
+test('new firearms conserve ammunition through firing, cooldown and reload', () => {
+  for (const id of ['atlas', 'cyclone', 'rapier']) {
+    const state = new WeaponState(WEAPONS.find(weapon => weapon.id === id));
+    const total = state.ammo + state.reserve;
+    assert.equal(state.fire(), true); assert.equal(state.fire(), false);
+    state.update(1); assert.equal(state.fire(), true);
+    assert.equal(state.reload(), true); state.update(4);
+    assert.equal(state.ammo, state.definition.magazineSize);
+    assert.equal(state.ammo + state.reserve, total - 2);
+    state.cycleMode(); assert.equal(state.mode, 'SEMI');
+  }
+});
+
 test('melee weapons ignore ammunition and respect cooldowns', () => {
   const blade = new WeaponState(WEAPONS.find(weapon => weapon.melee));
   assert.equal(blade.ammo, 0);

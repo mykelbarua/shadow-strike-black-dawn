@@ -23,6 +23,10 @@ window.runProgressionIntegration = async () => {
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   const saved = game.saves.exportJSON();
   const resultButton = action => game.ui.root.querySelector(`[data-screen="result"] [data-action="${action}"]`);
+  const waitForLoad = async () => {
+    for (let i = 0; game.state === 'loading' && i < 100; i++) await new Promise(resolve => setTimeout(resolve, 20));
+    if (game.state === 'loading') throw new Error('Mission loading did not settle.');
+  };
   try {
     resetProgress();
     game.saves.setMission('broken-district', { loadout: ['atlas', 'rapier'] });
@@ -34,10 +38,10 @@ window.runProgressionIntegration = async () => {
     game.finish(true);
     resultButton('next-mission').click(); const loadingToken = game.mission.token; resultButton('next-mission').click();
     check('repeated Proceed clicks queue only one load', game.state === 'loading' && game.mission.token === loadingToken);
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await waitForLoad();
     check('Proceed enters Level 2 immediately without mission menu or briefing', game.mission.id === 'broken-district' && game.state === 'playing' && game.input.active);
     check('proceed retains difficulty and next mission loadout', game.difficulty === 'veteran' && game.weapons.current.definition.id === 'atlas' && game.saves.mission('silent-landing').completed && !game.saves.mission('broken-district').completed);
-    game.finish(true); resultButton('next-mission').click(); await new Promise(resolve => setTimeout(resolve, 100));
+    game.finish(true); resultButton('next-mission').click(); await waitForLoad();
     check('Proceed Level 3 enters its opening directly with no recap', game.mission.id === 'underground-signal' && game.state === 'cinematic' && !game.input.active && game.flow.sequence.beats[0].cue === 'rain');
     game.flow.skipOpening(); game.flow.continueOpening();
     check('Level 3 handoff is playable and preserves prior completions', game.state === 'playing' && game.saves.mission('silent-landing').completed && game.saves.mission('broken-district').completed);

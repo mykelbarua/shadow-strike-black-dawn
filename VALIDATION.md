@@ -1,5 +1,19 @@
 # Validation record
 
+## Arsenal and connected progression — v0.4.1 — 2026-11-20
+
+Scope: approved three-step update adding Atlas BC-6, Cyclone AS-8, Rapier MP-12, larger reserves, ten visible field caches and numbered Replay/Proceed results. No remote operations.
+
+- Baseline: 81/81 Node tests and build passed. Arsenal commit `6bbe901`: 85/85 Node tests, build and 181 focused browser checks passed. Progression commit `86b925e`: 88/88 Node tests/build and 13/13 progression checks at both desktop and phone sizes passed.
+- Final Node suite: **89/89** passed, including new-weapon firing/reload conservation, original registry compatibility, equipped-only ammo distribution, capacity/single-use rules, carried gun restoration, survivor handoff protection, numbered mission lookup and duplicate transition rejection.
+- Final phone regression: **446/446 checks** across 29 sequential suites at 390×844, zero captured errors. This includes 14 supply checks, 34 weapon checks, 13 connected progression checks and 51 touch checks, plus previous mission/branch/boss/save/input coverage.
+- Final desktop regression: **395/395 checks** across 28 sequential suites at 1280×720, zero captured errors; excludes the 51 touch checks in the phone run.
+- Full-cache checks leave supplies available; successful supply collection refills carried guns only. All three field gun approaches are selected by proximity, equip with ammunition and restore without duplicating pickups. Existing save schemas are unchanged.
+- Completion checks cover Replay Level 1, direct Level 1→2 and Level 2→3, retained difficulty and destination loadout, prior completions, duplicate clicks, numbered defeat retry, terminal Level 3, custom report retention and simulated load failure cleanup.
+- One initial cold-load full-chain run failed because its fixture assumed loading finished within 100 ms and called finish while encounters were unloaded. Replaced the fixture delay with bounded loading-state waits; the complete rerun passed. No gameplay code change was needed for that test timing issue.
+- Completion-screen snapshot shows the numbered Replay/Proceed controls. Production root starts v0.4.1 in menu state with no captured errors/warnings. Production v0.4.1 build passed; root, CSS and all four JS bundles returned HTTP 200 at the local preview. Dependency versions unchanged. Physical-device feel, natural combat balance, FPS and visual acceptance are not established by the deterministic harness.
+
+
 ## Level 3 local build — v0.4.0 — 2026-11-20
 
 Branch: `feat/underground-signal-local`. No Level 3 push, pull or deployment was performed. Existing approval-plan changes and unrelated parent projects remain excluded.

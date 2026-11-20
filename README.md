@@ -2,7 +2,7 @@
 
 An original single-player tactical action game set in the coastal nation of Vardona. Captain Arin Vale, an operations division soldier, hunts the Dominion Front for answers about the stolen Helios Core.
 
-**Version 0.4.0 implements three connected, independently playable operations** — Silent Landing, Broken District, and The Underground Signal. Level 3 follows Metro Line C-9 into Orpheus, with a skippable opening, crash survival, alternate routes, persistent survivor and relay choices, conditioned subjects, Warden Kade, and a mission report. Siege of Iron Harbor and Black Dawn remain future work. This branch is local only; no Level 3 push or deployment has been performed.
+**Version 0.4.1 implements three connected, independently playable operations** — Silent Landing, Broken District, and The Underground Signal. Level 3 follows Metro Line C-9 into Orpheus, with a skippable opening, crash survival, alternate routes, persistent survivor and relay choices, conditioned subjects, Warden Kade, and a mission report. Siege of Iron Harbor and Black Dawn remain future work. This branch is local only; no Level 3 push or deployment has been performed.
 
 ## Run locally
 
@@ -34,6 +34,14 @@ Mission selection offers all three operations from a fresh save; no previous com
 - **Level 3: The Underground Signal** (25–35 min design target, unmeasured). Survive the derailment with a limited P-9 and blade, recover a primary, cross Platform Zero, choose an Echo Tunnel route, meet survivors, inspect the Helios research, disable three independent containment nodes, expose False Maya, counter Kade’s three phases, commit a final relay outcome, and board the surface elevator. The five optional fragments remain explicitly unverified memories. Recorded dialogue is represented by speaker subtitles and local procedural effects.
 
 Difficulties tune incoming damage, enemy accuracy, and ordinary reserve ammunition: Story / Normal / Veteran. Level 3 deliberately uses its own limited survival starting loadout rather than the selection loadout editor.
+
+Completing Level 1 or Level 2 shows **Replay Level N — mission name** and **Proceed to Level N+1 — mission name**. Proceed loads the next operation directly with the current difficulty and that mission’s saved loadout; it skips mission selection and the extra briefing confirmation. Level 3 starts its skippable train opening directly. Defeat offers Retry for the current level. Level 3 is the last playable level: it offers Replay Level 3 and states that Level 4 — Siege of Iron Harbor is not available yet.
+
+## Expanded arsenal and ammunition
+
+The arsenal contains **11 guns plus the CQC blade**. New firearms are **Atlas BC-6** (36-round burst carbine), **Cyclone AS-8** (10-shell automatic shotgun), and **Rapier MP-12** (24-round automatic machine pistol). All three are selectable in the Level 1–2 loadout editor. Level 3 has labeled recovery pickups at Platform Zero, the shelter and the Signal Chamber. Recovery equips the gun; at capacity it replaces a weapon in the matching primary/sidearm category while retaining the blade and survivor handoff commitments.
+
+Ordinary starting reserves are about 50% larger; reserve limits leave room for Story difficulty and field resupply. Level 3 now starts with **12 loaded / 48 reserve pistol rounds**, recovers the Kestrel with **30 / 120**, and its optional suppressed Hornet with **32 / 128**. Ten additional ammunition caches cover the coast (2), district (3) and underground (5), including the pre-boss area. Caches replenish matching **carried** guns up to their reserve limits. A full or unmatched cache remains available. Used caches and carried field guns restore through existing checkpoints; old saves keep their recorded ammunition rather than receiving a free refill.
 
 ## Desktop controls
 
@@ -99,7 +107,7 @@ Level 1 holds a six-rifleman coastal guard. Level 2 authors **30 Dominion units*
 - Locally bundled Three.js, Vite, HTML/CSS, and JavaScript ES modules; no runtime network dependencies.
 - Three procedural mission environments: rainy night harbor, dusk Broken District, and the C-9/Orpheus underground complex (per-mission sky/fog/sun/exposure, emergency beacons, sweeping searchlights, flickering interiors, smoke columns, drifting dust, wet-road puddles).
 - Articulated procedural characters; walk/sprint/crouch/jump with elevation support (rooftop stairs, below-street service bay), layered height-aware collision and navigation.
-- Nine weapons (assault rifle, pistol, SMG, pump shotgun, marksman, sniper, LMG, second pistol, CQC blade) with headshot zones, range falloff, moving/aimed accuracy, movement penalties, pellet patterns, melee reach, per-kind procedural models and synthesized audio; typed ammunition with reserve limits and resupply caches.
+- Twelve weapons (11 firearms, including the Atlas burst carbine, Cyclone automatic shotgun and Rapier machine pistol, plus the CQC blade) with headshot zones, range falloff, moving/aimed accuracy, movement penalties, pellet patterns, melee reach, per-kind procedural models and synthesized audio; typed ammunition with reserve limits and resupply caches.
 - Enemy AI: patrol, suspicion, investigation, alert, search, cover use, retreat, limited squad communication through the roster, sound investigation, roster-based kill accounting, and checkpoint restoration by stable ID.
 - Mission flow: briefings and skippable recap, seven district stages, evidence collection, supply caches, alarm relay, safe checkpoints (never while threatened), and a mission-completion sequence linking to the next operation.
 - Navigation: mission map, route hints, minimap, objective markers, compass, legend, and per-mission map metadata shared with world routing.
@@ -164,7 +172,7 @@ To publish from this workspace after committing the game's files on the task bra
 git subtree push --prefix="SHADOW STRIKE BLACK DAWN" https://github.com/mykelbarua/shadow-strike-black-dawn.git main
 ```
 
-Do not push the parent repository's unrelated projects to the dedicated game repository. `.vercel/`, dependencies, build output, and environment files are ignored. **Level 3 v0.4.0 has not been pushed or deployed.** Publishing requires explicit approval; the earlier deployment history does not authorize another push.
+Do not push the parent repository's unrelated projects to the dedicated game repository. `.vercel/`, dependencies, build output, and environment files are ignored. **Local v0.4.1 has not been pushed or deployed.** Publishing requires explicit approval; the earlier deployment history does not authorize another push.
 
 ## Known limitations and later phases
 

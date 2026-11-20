@@ -489,6 +489,18 @@ Files: Game, missions registry, UIManager, mission-progression Node tests and br
 
 Verification: 88/88 Node tests and build passed; 13/13 progression browser checks at both 1280×720 and 390×844, no captured errors. Covered replay, direct transitions, saved loadout/difficulty, prior records, repeat click, defeat, terminal Level 3 and simulated loading failure recovery.
 
-Commit: this step — `feat(missions): connect numbered replay and next-level actions`. Remote: none. Next: final regression and release documentation.
+Commit: `86b925e` — `feat(missions): connect numbered replay and next-level actions`. Remote: none. Next: final regression and release documentation.
+
+**Committed locally. Nothing was pushed.**
+
+## Step 3 — Regression and Local Release ✅
+
+Updated README and VALIDATION for the three firearms, increased reserves, cache/recovery rules and connected result actions. Package/lockfile/build label now v0.4.1; dependencies and save schema unchanged. Added explicit new-firearm firing/reload conservation coverage. A cold-load browser run exposed a fixture’s fixed 100 ms load assumption; replaced it with bounded loading-state waits and reran successfully.
+
+Verification: 89/89 Node tests; production build passed; 446/446 sequential phone browser checks at 390×844 and 395/395 desktop checks at 1280×720 passed, zero captured errors. Completion UI snapshot shows numbered Replay/Proceed; production root starts v0.4.1 with no errors/warnings. Root/all production JS/CSS requests HTTP 200. Existing manual acceptance limits remain: deterministic tests do not measure continuous human pacing, physical controls, subjective balance or hardware FPS.
+
+Commits in order: `6bbe901` arsenal/supplies; `86b925e` connected progression; this release documentation commit. Branch remains `feat/underground-signal-local`; pre-existing plan edits and unrelated parent projects excluded. Playable local root: `http://127.0.0.1:5192/`.
+
+Commit: this step — `docs(release): validate arsenal and connected progression`. Remote: none. All approved steps completed.
 
 **Committed locally. Nothing was pushed.**
