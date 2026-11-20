@@ -441,6 +441,24 @@ Commit: `32292bb` — `feat(missions): register independently playable level 3`
 
 **Limits of coverage:** Fresh-path fixture teleports between valid approach positions, eliminates patrol encounters, skips cinematics and resets boss-panel cooldowns to isolate progression. It is not a continuous human playthrough or combat-balance measurement. Routes have separate movement/collision checks. Physical multitouch, native pointer lock, visual acceptance, subjective pacing and hardware FPS remain outstanding.
 
-**Commit:** this step — `fix(integration): stabilize level-3 mission flow`. **Remote:** none. **Next:** Step 17 — production and documentation.
+**Commit:** `6c7d26c` — `fix(integration): stabilize level-3 mission flow`. **Remote:** none. **Next:** Step 17 — production and documentation.
+
+**Committed locally. Nothing was pushed.**
+
+## Level 3 Step 17 — Production and Documentation
+
+**Implemented/files:** Updated README and VALIDATION with three-operation scope, controls, schema v2 migration, persistent choices, optional gear, static hosting, exact coverage and known limits. Updated mission card/briefing/evidence total, fixed-survival loadout explanation, field manual and v0.4.0 package/lockfile/build label. Final sanity check enabled the previously hidden touch LIGHT button for flashlight missions.
+
+**Install/build:** Offline locked install succeeded after stopping verified game Vite/preview processes holding Windows esbuild binary locks; no privilege/policy changes. Node tests and production build passed after reinstall. Dev and preview restarted on 5191/5192.
+
+**Production:** Root and nested-path index/all five asset bundles HTTP 200; no remote runtime imports or production debug hook. Final root menu shows three correct cards; Level 1/2 production UI entry reached playing with health 100, zero errors/warnings. Level 3 briefing/opening entry and stall watchdog verified; native frames remain suppressed by this embedded browser.
+
+**Limits:** No human continuous playthrough, physical-phone/pointer-lock acceptance, visual acceptance, sustained FPS or first-play duration measurement. Targets remain labeled. No remote operation.
+
+**Final checks:** 81/81 Node tests and production build passed after the LIGHT fix. Additional release UI/touch/mission checks: 81/81, zero captured errors, LIGHT visible. Earlier complete integration remains 406/406 phone and 351/351 desktop. Root and nested asset requests were verified HTTP 200. Manual acceptance limits above remain open.
+
+**Commit:** this step — `docs(release): document level-3 local build`.
+
+**Result:** v0.4.0 local implementation and automated verification delivered. Unrelated parent changes and the pre-existing staged/unstaged approval-plan changes remain untouched. Dev/production roots run on 5191/5192. No remote operation.
 
 **Committed locally. Nothing was pushed.**

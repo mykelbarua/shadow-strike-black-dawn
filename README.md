@@ -2,7 +2,7 @@
 
 An original single-player tactical action game set in the coastal nation of Vardona. Captain Arin Vale, an operations division soldier, hunts the Dominion Front for answers about the stolen Helios Core.
 
-**Version 0.3.0 implements two connected, independently playable operations** — Level 1: Silent Landing and Level 2: Broken District — with mission selection, tactical maps, nine weapons, thirty authored enemies across seven staged encounters, and validated local progress. The remaining campaign (Underground Signal onward) is future work.
+**Version 0.4.0 implements three connected, independently playable operations** — Silent Landing, Broken District, and The Underground Signal. Level 3 follows Metro Line C-9 into Orpheus, with a skippable opening, crash survival, alternate routes, persistent survivor and relay choices, conditioned subjects, Warden Kade, and a mission report. Siege of Iron Harbor and Black Dawn remain future work. This branch is local only; no Level 3 push or deployment has been performed.
 
 ## Run locally
 
@@ -26,12 +26,14 @@ Preview normally uses **http://127.0.0.1:4173**. Do not open `index.html` with a
 
 ## Missions
 
-Mission selection offers both operations from a fresh save — Level 2 is never locked behind Level 1. Each card shows the location, duration estimate, recommended loadout, difficulty, completion state, best time, and evidence count, plus a loadout editor (2 primary weapons, 1 sidearm, 1 melee weapon). Progress lives in `localStorage` under `shadow-strike.progress.v1` with schema versioning, legacy migration, corruption backup, and JSON import/export on the selection screen.
+Mission selection offers all three operations from a fresh save; no previous completion is required. Each card shows the location, duration estimate, recommended loadout, difficulty, completion state, best time, and evidence count, plus a loadout editor (2 primary weapons, 1 sidearm, 1 melee weapon). Progress lives in `localStorage` under `shadow-strike.progress.v1` with schema versioning, legacy migration, corruption backup, and JSON import/export on the selection screen.
 
 - **Level 1: Silent Landing** (~5–10 min). Break the coastal cordon at Warden Coast / Gate 03. Extract at the north gate.
 - **Level 2: Broken District** (15–25 min target). Search the evacuated Aster Ward residences, survive a junction ambush, cross the market, descend into the utility trunk, raid the Dominion field command post for the Helios manifest, and reach the extraction beacon. Seven stages with checkpoints; works standalone via an optional, skippable recap.
 
-Difficulties tune incoming damage, enemy accuracy, and reserve ammunition: Story / Normal / Veteran.
+- **Level 3: The Underground Signal** (25–35 min design target, unmeasured). Survive the derailment with a limited P-9 and blade, recover a primary, cross Platform Zero, choose an Echo Tunnel route, meet survivors, inspect the Helios research, disable three independent containment nodes, expose False Maya, counter Kade’s three phases, commit a final relay outcome, and board the surface elevator. The five optional fragments remain explicitly unverified memories. Recorded dialogue is represented by speaker subtitles and local procedural effects.
+
+Difficulties tune incoming damage, enemy accuracy, and ordinary reserve ammunition: Story / Normal / Veteran. Level 3 deliberately uses its own limited survival starting loadout rather than the selection loadout editor.
 
 ## Desktop controls
 
@@ -53,7 +55,9 @@ Difficulties tune incoming damage, enemy accuracy, and reserve ammunition: Story
 | V | Toggle first-person aiming preference; takes effect while aiming |
 | Q | Switch camera shoulder |
 | E | Interact: evidence, supplies, alarm relay, extraction |
-| F / L / M / H | Reserved bindings: melee, flashlight, mission map, route hint (melee/flashlight arrive with later phases) |
+| L / M / H | Flashlight / mission map / route hint |
+| G | Level 3 tactical gear menu; choose equipment, then confirm |
+| Shift → Blade, then fire | Use the carried CQC blade (F remains reserved) |
 | Esc | Pause/release mouse; close settings/manual first when open |
 | F3 | Toggle performance readout |
 
@@ -67,7 +71,7 @@ Touch controls appear automatically on phones/tablets or after touch interaction
 - Drag the **right side** to look. Hold **FIRE** to shoot; drag it while holding to turn and shoot together.
 - Tap **AIM** or **SPRINT** to toggle. Firing cancels touch sprint; aiming and sprinting are mutually exclusive.
 - Tap **CROUCH**, **JUMP**, **RELOAD**, **RIFLE**, **PISTOL**, or **CYCLE** for their actions; **VIEW**, **SHOULDER**, and **MODE** change aim view, shoulder, and fire mode.
-- **MAP** and **ROUTE** open the tactical map and toggle route hints; **EXTRACT** appears when extraction is available. Tap **Ⅱ** to pause.
+- **MAP** and **ROUTE** open the tactical map and toggle route hints; the interaction button appears for nearby items or exits. Level 3 adds **GEAR** for the confirmed equipment menu. Tap **Ⅱ** to pause.
 - Adjust **Touch sensitivity** separately in Settings. New touch devices default to **Low** graphics unless a saved preset exists.
 
 Touch movement, look, and firing support multiple simultaneous fingers. Pause, focus loss, rotation/resize, and restart clear held input. Real device performance varies; physical iOS/Android playtesting is still recommended.
@@ -76,6 +80,16 @@ Touch movement, look, and firing support multiple simultaneous fingers. Pause, f
 
 Press **M** (or the touch MAP button) for the mission map: player heading, current objective, extraction, named areas, accessible routes, and discovered supply/evidence marks with a legend. Enemy positions are never revealed. **Show Route Hint** (H / touch ROUTE) draws a collision-aware path to the objective; the optional minimap and world objective markers can be hidden in Settings.
 
+## Level 3 saves, choices and equipment
+
+Progress schema v2 stays under `shadow-strike.progress.v1` so existing saves are discovered. Older progress migrates with an exact-byte backup; earlier mission records and v1 checkpoints remain supported. Export progress before moving between builds. No cloud sync is used.
+
+Confirmed route, survivor/weapon handoff, and final relay choices live outside disposable checkpoints. Replay retains them; restart or loading an older checkpoint cannot select another canonical relay outcome or duplicate its reward. Use an exported backup or a separate browser profile for an independent choice playthrough. A handed-over primary stays unavailable; the pistol and blade remain usable. Checkpoints retain battery, spent gear charges/cooldowns, evidence, access state and subject outcomes. Active timed gear effects end on reload.
+
+The shelter kit is optional. Thermal (3 charges), EMP (2), jammer (2), stun (3), sensor (2), flare (2), and service charge (1) have target/cooldown limits shown in G / GEAR. Invalid targets do not consume charges. The mask bypasses authored gas damage; a clear walkway and cycling vents provide a route without it. Empty flashlight charge leaves dim emergency illumination. Kade can be defeated through the marked environmental controls without ammunition or optional equipment.
+
+The underground map shows the current floor and coarse discovered areas. Unseen areas and enemy positions stay private; camera/gear disclosures are brief and local. Physical signs and lamps support navigation with minimap and objective markers off.
+
 ## Enemies
 
 Level 1 holds a six-rifleman coastal guard. Level 2 authors **30 Dominion units** — 12 riflemen, 5 assault gunners, 4 marksmen, 3 shield troopers, 3 technicians, 2 heavies, 1 field commander — activated in staged groups with at most 10 fully simulated at once. Archetypes behave differently: snipers telegraph with a scope glint; shields block frontal body shots (headshots bypass); heavies shrug off body fire but take bonus headshot damage; commanders extend squad call radius; grenadiers throw limited, telegraphed grenades (max 2 in flight, 9 s cooldown) that blast players out of cover. The alarm relay item cuts squad calls at the source.
@@ -83,7 +97,7 @@ Level 1 holds a six-rifleman coastal guard. Level 2 authors **30 Dominion units*
 ## Implemented
 
 - Locally bundled Three.js, Vite, HTML/CSS, and JavaScript ES modules; no runtime network dependencies.
-- Two procedural environments: the rainy night harbor and the dusk Broken District (per-mission sky/fog/sun/exposure, emergency beacons, sweeping searchlights, flickering interiors, smoke columns, drifting dust, wet-road puddles).
+- Three procedural mission environments: rainy night harbor, dusk Broken District, and the C-9/Orpheus underground complex (per-mission sky/fog/sun/exposure, emergency beacons, sweeping searchlights, flickering interiors, smoke columns, drifting dust, wet-road puddles).
 - Articulated procedural characters; walk/sprint/crouch/jump with elevation support (rooftop stairs, below-street service bay), layered height-aware collision and navigation.
 - Nine weapons (assault rifle, pistol, SMG, pump shotgun, marksman, sniper, LMG, second pistol, CQC blade) with headshot zones, range falloff, moving/aimed accuracy, movement penalties, pellet patterns, melee reach, per-kind procedural models and synthesized audio; typed ammunition with reserve limits and resupply caches.
 - Enemy AI: patrol, suspicion, investigation, alert, search, cover use, retreat, limited squad communication through the roster, sound investigation, roster-based kill accounting, and checkpoint restoration by stable ID.
@@ -105,7 +119,7 @@ src/
   player/                     Movement, health/armor, camera
   combat/                     Weapon handling, hitscan, resupply
   ai/                         Archetypes, encounter manager, navigation
-  world/                      Harbor, Broken District, mission flow, collision
+  world/                      Harbor, District, C-9/Orpheus sections, flows, collision
   rendering/                  Renderer, articulated models, pooled effects
   audio/                      Original Web Audio synthesis and ambience
   ui/                         Menus, mission select/map, HUD, settings, results
@@ -132,7 +146,9 @@ npm run build
 npm run preview
 ```
 
-See [VALIDATION.md](VALIDATION.md) for actual checks, results, and environment limitations, and [process.md](process.md) for the step-by-step development log. During development, open `/tests/browser.html` and evaluate `runIntegration()`, `runMissionIntegration()`, `runStoryFlowIntegration()`, `runWeaponsIntegration()`, `runEncountersIntegration()`, `runAtmosphereIntegration()`, `runRegressionIntegration()`, `runMapIntegration()`, `runDistrictTraversal()`, `runMobileIntegration()`, or `runUiIntegration()`. The harness advances game updates deterministically because some embedded browser hosts suspend animation frames while hidden; suites reset progress state so they can run in any order.
+See [VALIDATION.md](VALIDATION.md) for actual checks, results, and environment limitations, and [process.md](process.md) for the step log and ordered local commits. **Play at the root URL, never `/tests/browser.html`.** The latter is a labeled deterministic harness and appears frozen unless a suite advances frames.
+
+Development suites are exposed by `tests/browser-integration.js`. Run stateful suites sequentially, never with `Promise.all`. Level 3 adds `runCampaignPathIntegration`, `runOpeningIntegration`, `runSurvivalIntegration`, `runPlatformIntegration`, `runUndergroundMapIntegration`, `runEchoIntegration`, `runSurvivorsIntegration`, `runGearIntegration`, `runSignalIntegration`, `runContainmentIntegration`, `runFalseMayaIntegration`, `runKadeIntegration`, `runRelayIntegration`, `runEndingIntegration`, and `runUndergroundPolishIntegration`. `probeUndergroundInteractions()` checks collision-free approach positions. Existing mission, district, weapons, encounters, input, UI and mobile suites remain available. The frame harness verifies state transitions and synthetic inputs; it does not establish native pointer lock, physical touch feel, FPS or a human playthrough’s pacing.
 
 ## Static hosting
 
@@ -148,17 +164,18 @@ To publish from this workspace after committing the game's files on the task bra
 git subtree push --prefix="SHADOW STRIKE BLACK DAWN" https://github.com/mykelbarua/shadow-strike-black-dawn.git main
 ```
 
-Do not push the parent repository's unrelated projects to the dedicated game repository. `.vercel/`, dependencies, build output, and environment files are ignored. **No push has been made for the Level 2 work yet.**
+Do not push the parent repository's unrelated projects to the dedicated game repository. `.vercel/`, dependencies, build output, and environment files are ignored. **Level 3 v0.4.0 has not been pushed or deployed.** Publishing requires explicit approval; the earlier deployment history does not authorize another push.
 
 ## Known limitations and later phases
 
-- Levels 3–5 (Underground Signal, Siege of Iron Harbor, Black Dawn), the branching finale, Maya rescue, and full campaign cinematics are future phases; Level 2's ending points toward Underground Signal.
-- Melee and flashlight bindings are reserved but inert until their phases; throwables, attachments, healing items, drones, vehicles, security cameras, breakable lights, and destructible props are not implemented.
+- Levels 4–5 (Siege of Iron Harbor and Black Dawn), Maya’s rescue and the full campaign finale are future work. Level 3 prepares explicit Iron Harbor carryover flags.
+- Level 3 gear is bounded and stylized: thermal/sensor provide local contact readouts rather than a full thermal shader; EMP/jammer affect authored systems; the spotting drone and boss drone are supporting devices. No vehicles, general-purpose destruction, or free-aim throwable physics.
+- The survivor surface branch records departure rather than an escort mission. False Maya changes scale/color/material, not photoreal facial animation. The ending reveals Iron Harbor through authored dialogue/title treatment rather than a playable harbor scene.
 - No prone, vault animation, ladders, leaning, fall damage, bleeding, or suppression. Jumping onto low cover is implemented; an authored vault system is not.
 - Enemy pathfinding uses a layered grid; no dynamic navmesh or coordinated multi-squad flanking. Cover seeking is basic. Enemy body discovery is not implemented.
 - Models use procedural rigid-part animation, not skeletal motion capture. First-person aim hides the character and uses a reticle; there is no separate first-person weapon model.
 - Atmosphere is stylized procedural geometry. Puddles/water approximate reflective surfaces; no ray tracing, planar reflections, bloom, or post-processing pipeline.
 - Graphics presets are real; independent texture/effects/shadow/AA controls and a frame-rate cap are future work. Browser/device pixel ratio affects final resolution.
 - Progress saves cover missions, evidence, checkpoints, loadouts, and settings. No campaign save slots, Continue chain across a whole campaign, or cloud sync.
-- Desktop mouse/keyboard and mobile touch are supported. No gamepad, subtitle configuration, or separate dialogue volume yet.
+- Desktop mouse/keyboard and mobile touch are supported. Subtitle size, darkness visibility, camera shake and reduced motion are adjustable. No gamepad or separate recorded-dialogue volume.
 - 60 FPS Medium / 30 FPS Low are targets, not verified hardware claims. The embedded test browser suppressed animation frames, so sustained FPS, native pointer lock, physical multitouch, and subjective audio/visual quality still need testing in a foreground browser.

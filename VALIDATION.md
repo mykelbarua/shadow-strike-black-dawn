@@ -1,5 +1,63 @@
 # Validation record
 
+## Level 3 local build — v0.4.0 — 2026-11-20
+
+Branch: `feat/underground-signal-local`. No Level 3 push, pull or deployment was performed. Existing approval-plan changes and unrelated parent projects remain excluded.
+
+### Automated acceptance
+
+- **81/81 Node tests** pass after cached dependency reinstall and final build.
+- **406/406 browser checks at 390×844** pass sequentially over the real game classes with the deterministic frame driver.
+- **351/351 desktop checks at 1280×720** pass (desktop chain excludes the six polish and 49 touch checks included in the phone run).
+- **37/37 interactables** have a collision-free valid approach position selected by normal proximity targeting.
+- The **36-check fresh interaction chain** reaches the report without setting stages or quest flags directly. It uses actual prompts and semantic interaction input. The fixture teleports between approach positions, eliminates patrols, skips cinematics and resets Kade-panel cooldowns; it is progression coverage, not a continuous human playthrough or combat-balance test.
+- Both recap paths, normal/skip openings and revelations, crash recovery, all three Platform Zero route segments, both Echo routes, all survivor choices/cancellation/handoff, gear limits, five memories, all six containment-node orders, subject outcomes, all three boss difficulties, canonical relay decisions and report/selection return are covered.
+- Earlier mission completion, mission switching, save migration/import rejection, remapped input, touch, pause and settings suites remain green. No captured JavaScript errors in the final chains.
+
+### Production and install
+
+- `npm ci --offline --ignore-scripts --no-audit --no-fund` succeeded from local cache (15 packages). Initial attempts hit Windows EPERM because the recovered Vite/preview processes held `esbuild.exe`; stopped verified game server trees, then installation succeeded. No privilege or policy changes.
+- `npm test` and `npm run build` succeeded after reinstall. Version in package/lockfile/build bar is 0.4.0; dependency versions unchanged.
+- Final production root and nested `/shadow-strike/` asset checks: index, CSS, main JS, Three.js, BrokenDistrict and UndergroundSignal chunks all HTTP 200. Build scan found no remote runtime module imports and no production `shadowStrikeDebug` hook.
+- Final production UI loads three selection cards and updated Level 3 briefing. Levels 1–2 entered `playing`, health 100, zero captured errors/warnings. Level 3 opening entry and render-stall auto-pause were verified; earlier build skip/Continue handoff was verified separately.
+- Final release UI/touch/mission sanity run: 81/81 checks passed after enabling the previously hidden touch LIGHT button. No captured errors. Node tests/build reran successfully after this fix.
+- Root play URL during final verification: `http://127.0.0.1:5192/`. Development URL: `http://127.0.0.1:5191/`. `/tests/browser.html` is an automated harness, not a playable entry.
+
+### Defects fixed during recovery/integration
+
+Cinematic focus/Escape pause; owned audio-cue cleanup; audio-start pause race; wreck collision; authored braking/roll transition; mobile harness banner/pointer-lock test isolation; restart stage/encounter ordering; full-cycle beacon fixture; dynamic route rebuilds; persistent handoff/relay reward protection; checkpoint active-roster rebuilding and transient combat cleanup. Bounded independent review identified the roster restore defect; fixed with a Node regression.
+
+### Ordered local implementation commits
+
+| Step | Commit | Scope |
+| --- | --- | --- |
+| 0 | — | Healthy baseline, no empty commit |
+| 1 | `32292bb` | Independent mission registration and save v2 |
+| 2 | `9950726` | Metro opening and derailment |
+| 3 | `81c6c6d` | Derailment survival |
+| 4 | `1f9a5a5` | Platform Zero |
+| 5 | `eaa60f0` | Underground map |
+| 6 | `7230b2e` | Echo Tunnels and route choice |
+| 7 | `18d3dfe` | Survivors and choice |
+| 8 | `b1e96a3` | Gear and hazards |
+| 9 | `8ce64ea` | Signal Chamber |
+| 10 | `bf9dfd9` | Containment breach |
+| 11 | `a5b7d75` | False Maya |
+| 12 | `7fae493` | Warden Kade |
+| 13 | `1fecbda` | Canonical relay choice |
+| 14 | `3818300` | Ending and results |
+| 15 | `ad64110` | Atmosphere/accessibility |
+| 16 | `6c7d26c` | Integration restore fix and path coverage |
+| 17 | this release commit | Production validation and documentation |
+
+### Remaining acceptance limits
+
+The embedded browser repeatedly stalls native animation frames; watchdog pause is expected and standard automation clicks may time out. Page-side button activation and deterministic tests work, but do not establish sustained FPS, native pointer-lock feel, physical multitouch, visual acceptance, subjective audio quality, natural combat balance, or measured first-play duration. **60 FPS Medium / 30 FPS Low / 25–35 minute Level 3 remain targets.** No claim of a complete human playtest is made.
+
+Presentation remains stylized procedural art and subtitles rather than recorded voice acting. Thermal/sensor use contact readouts/local tags; wet surfaces are approximations; surface survivors depart without an escort mission; False Maya uses material/scale changes; the ending is a title/dialogue reveal. Active timed gear effects end on reload while charges and cooldown persist. Level 4 gameplay is outside scope.
+
+---
+
 ## Level 2 development record — 2026-11-18
 
 Scope: Levels 1–2 as delivered by the ten-step Broken District plan. Per-step procedure: [process.md](process.md).

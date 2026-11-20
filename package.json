@@ -1,9 +1,9 @@
 {
   "name": "shadow-strike-black-dawn",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
-  "description": "An original, offline-ready tactical action game with two playable operations.",
+  "description": "An original, offline-ready tactical action game with three independently playable operations.",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",

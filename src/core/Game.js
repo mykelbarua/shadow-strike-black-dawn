@@ -113,6 +113,7 @@ export class Game {
     this.flow = this.level.createFlow?.(this) ?? new MissionFlow(this);
     this.mission.setFlow(this.flow);
     this.touch.element.querySelector('[data-action-id="gear"]').hidden = !this.flow.gear;
+    this.touch.element.querySelector('[data-action-id="flashlight"]').hidden = !this.flow.light;
   }
   async startMission(id, difficulty = 'normal') {
     if (!(await this.mission.load(id, difficulty))) return;
