@@ -477,6 +477,18 @@ Files: weapon data/model/audio/manager, MissionFlow, UndergroundFlow, SurvivorSh
 
 Verification: 85/85 Node tests; build passed; 181/181 focused sequential browser checks, zero captured errors. New supply suite 14/14 and expanded weapon suite 34/34. Corrected the new fixture’s missing mission ID before the successful run. Tests use deterministic frames; subjective combat balance and physical-device feel remain manual checks.
 
-Commit: this step — `feat(combat): expand arsenal and field ammunition`. Remote: none. Next: connected result actions.
+Commit: `6bbe901` — `feat(combat): expand arsenal and field ammunition`. Remote: none. Next: connected result actions.
+
+**Committed locally. Nothing was pushed.**
+
+## Step 2 — Connected Level Results ✅
+
+Successful results now show Replay Level N and Proceed to Level N+1 with mission names, derived from the numbered registry. Proceed preserves difficulty and the next mission’s saved loadout, loads immediately without mission selection/briefing confirmation and starts Level 3’s authored opening without a repeated recap. Repeated clicks are guarded by loading state. Defeat offers Retry Level N only. Level 3 retains its custom report and explains that Level 4 — Siege of Iron Harbor is unavailable. Focus skips hidden result actions.
+
+Files: Game, missions registry, UIManager, mission-progression Node tests and browser integration.
+
+Verification: 88/88 Node tests and build passed; 13/13 progression browser checks at both 1280×720 and 390×844, no captured errors. Covered replay, direct transitions, saved loadout/difficulty, prior records, repeat click, defeat, terminal Level 3 and simulated loading failure recovery.
+
+Commit: this step — `feat(missions): connect numbered replay and next-level actions`. Remote: none. Next: final regression and release documentation.
 
 **Committed locally. Nothing was pushed.**

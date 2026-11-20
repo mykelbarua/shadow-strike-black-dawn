@@ -36,7 +36,7 @@ export class UIManager {
       <section class="overlay screen" data-screen="briefing" hidden><div class="overlay-card result-card"><div class="eyebrow" data-briefing-kicker>MISSION BRIEFING</div><h2 data-briefing-title>OPERATION</h2><p data-briefing-copy></p><button class="primary" data-action="begin-mission">BEGIN OPERATION <b>↗</b></button><button class="text-button" data-action="skip-recap">SKIP RECAP <span>↗</span></button><button class="text-button" data-action="mission-select">MISSION SELECTION <span>↗</span></button></div></section>
       <section class="screen cinematic-screen" data-screen="cinematic" aria-label="Mission opening" hidden><div class="cinematic-heading eyebrow">METRO LINE C-9 / FIELD RECORD</div><div class="cinematic-caption" aria-live="polite"><span data-sequence-speaker></span><p data-sequence-line></p></div><div class="cinematic-actions"><button data-action="skip-opening">Skip sequence</button><button data-action="continue-opening" hidden>Continue</button><button data-action="mission-select">Mission selection</button></div></section>
       <section class="overlay screen" data-screen="paused" hidden><div class="overlay-card"><div class="eyebrow">CONNECTION HELD</div><h2>OPERATION<br>PAUSED</h2><p>Take a breath. The checkpoint can wait.</p><button class="primary" data-action="resume">RESUME OPERATION <b>↗</b></button><div class="overlay-actions"><button data-action="restart">Restart mission</button><button data-action="restore-checkpoint" data-hud="checkpointButton" hidden>Restart saved checkpoint</button><button data-action="manual">Field manual</button><button data-action="settings">Settings</button><button data-action="menu">Mission selection</button></div></div></section>
-      <section class="overlay screen" data-screen="result" hidden><div class="overlay-card result-card"><div class="eyebrow" data-hud="resultEyebrow">SIGNAL LOST</div><h2 data-hud="resultTitle">OPERATOR<br>DOWN</h2><p data-hud="resultCopy">Regroup and find another approach.</p><div class="result-stats"><div><strong data-hud="resultKills">0 / 6</strong><span>GUARDS NEUTRALIZED</span></div><div><strong data-hud="resultTime">00:00</strong><span>TIME IN FIELD</span></div><div><strong data-hud="resultAccuracy">0%</strong><span>ACCURACY</span></div></div><button class="primary" data-action="restart">REDEPLOY <b>↗</b></button><button class="text-button" data-action="menu">MISSION SELECTION <span>↗</span></button></div></section>
+      <section class="overlay screen" data-screen="result" hidden><div class="overlay-card result-card"><div class="eyebrow" data-hud="resultEyebrow">SIGNAL LOST</div><h2 data-hud="resultTitle">OPERATOR<br>DOWN</h2><p data-hud="resultCopy">Regroup and find another approach.</p><div class="result-stats"><div><strong data-hud="resultKills">0 / 6</strong><span>GUARDS NEUTRALIZED</span></div><div><strong data-hud="resultTime">00:00</strong><span>TIME IN FIELD</span></div><div><strong data-hud="resultAccuracy">0%</strong><span>ACCURACY</span></div></div><button class="primary" data-action="next-mission" hidden><span data-result-next></span><b>↗</b></button><button class="text-button" data-action="replay-mission"><span data-result-replay>Replay level</span><b>↻</b></button><p class="next-operation-note" data-result-unavailable hidden>Level 4 — Siege of Iron Harbor is not available yet.</p><button class="text-button" data-action="menu">MISSION SELECTION <span>↗</span></button></div></section>
       <div class="modal-backdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><header><div><div class="eyebrow">OPERATOR CONFIGURATION</div><h2 id="modal-title">SETTINGS</h2></div><button class="close-modal" aria-label="Close dialog" data-action="close">✕</button></header><div class="modal-body"></div><footer>All changes apply immediately. Settings are saved on this device.</footer></section></div>
       <div class="radio-subtitle" role="status" hidden><span>INCOMING / ENCRYPTED CHANNEL</span><p></p></div>
       <div class="damage-vignette" data-hud="damage"></div><div class="toast" role="status" hidden></div><div class="performance" data-hud="performance" hidden></div>
@@ -60,6 +60,8 @@ export class UIManager {
       else if (action === 'continue-opening') callbacks.onContinueSequence?.();
       else if (action === 'mission-select') callbacks.onMenu?.();
       else if (action === 'restore-checkpoint') callbacks.onRestoreCheckpoint?.();
+      else if (action === 'next-mission') callbacks.onNextMission?.();
+      else if (action === 'replay-mission') callbacks.onReplay?.();
       else if (action === 'bind') {
         this.captureBinding = button.dataset.bind;
         button.textContent = 'PRESS A KEY… (ESC CANCEL)';
@@ -112,15 +114,21 @@ export class UIManager {
     }
     if (name === 'dead' || name === 'cleared') {
       const cleared = name === 'cleared';
-      this.refs.resultEyebrow.textContent = cleared ? 'CORDON SECURED' : 'SIGNAL LOST';
-      this.refs.resultTitle.innerHTML = cleared ? 'CHECKPOINT<br>CLEARED' : 'OPERATOR<br>DOWN';
-      this.refs.resultCopy.textContent = cleared ? 'The north gate is ours. The city beyond will have to wait for the next phase.' : 'Regroup. Use cover, break sight lines, and approach from the flanks.';
+      const mission = data.mission, next = data.next;
+      this.refs.resultEyebrow.textContent = mission ? `LEVEL ${mission.number} / ${mission.title.toUpperCase()}` : cleared ? 'OPERATION COMPLETE' : 'SIGNAL LOST';
+      this.refs.resultTitle.textContent = cleared ? `LEVEL ${mission?.number || ''} COMPLETE` : 'OPERATOR DOWN';
+      this.refs.resultCopy.textContent = cleared ? next ? `Operation complete. Continue directly to Level ${next.number} — ${next.title}, or replay this level.` : 'Operation complete. Your progress and decisions have been saved.' : 'Regroup. Use cover, break sight lines, and approach from the flanks.';
+      const proceed = this.root.querySelector('[data-action="next-mission"]');
+      proceed.hidden = !cleared || !next;
+      this.root.querySelector('[data-result-next]').textContent = next ? `Proceed to Level ${next.number} — ${next.title}` : '';
+      this.root.querySelector('[data-result-replay]').textContent = `${cleared ? 'Replay' : 'Retry'} Level ${mission?.number || ''}${mission ? ` — ${mission.title}` : ''}`;
+      this.root.querySelector('[data-result-unavailable]').hidden = !cleared || Boolean(next) || mission?.number !== 3;
       this.refs.resultKills.textContent = `${data.kills || 0} / ${data.total || 6}`;
       this.refs.resultTime.textContent = this.formatTime(data.elapsed || 0);
       this.refs.resultAccuracy.textContent = `${Math.round(data.accuracy || 0)}%`;
     }
     if (name === 'paused') this.refs.checkpointButton.hidden = !this.callbacks.hasCheckpoint?.();
-    if (name !== 'playing') this.screens.find(element => !element.hidden)?.querySelector('button')?.focus();
+    if (name !== 'playing') this.screens.find(element => !element.hidden)?.querySelector('button:not([hidden])')?.focus();
   }
   openModal(type) {
     this.captureBinding = null;

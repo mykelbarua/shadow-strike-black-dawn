@@ -19,6 +19,45 @@ const resetProgress = () => {
   game.saves.persist();
 };
 
+window.runProgressionIntegration = async () => {
+  const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
+  const saved = game.saves.exportJSON();
+  const resultButton = action => game.ui.root.querySelector(`[data-screen="result"] [data-action="${action}"]`);
+  try {
+    resetProgress();
+    game.saves.setMission('broken-district', { loadout: ['atlas', 'rapier'] });
+    await game.startMission('silent-landing', 'veteran'); beginBriefing();
+    game.finish(true);
+    check('Level 1 success shows numbered replay and next level', resultButton('replay-mission').textContent.includes('Replay Level 1') && resultButton('next-mission').textContent.includes('Proceed to Level 2') && !resultButton('next-mission').hidden);
+    resultButton('replay-mission').click(); window.advanceFrames(1);
+    check('Replay Level 1 restarts the same operation', game.state === 'playing' && game.mission.id === 'silent-landing' && game.elapsed < .1 && game.player.health === 100);
+    game.finish(true);
+    resultButton('next-mission').click(); const loadingToken = game.mission.token; resultButton('next-mission').click();
+    check('repeated Proceed clicks queue only one load', game.state === 'loading' && game.mission.token === loadingToken);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    check('Proceed enters Level 2 immediately without mission menu or briefing', game.mission.id === 'broken-district' && game.state === 'playing' && game.input.active);
+    check('proceed retains difficulty and next mission loadout', game.difficulty === 'veteran' && game.weapons.current.definition.id === 'atlas' && game.saves.mission('silent-landing').completed && !game.saves.mission('broken-district').completed);
+    game.finish(true); resultButton('next-mission').click(); await new Promise(resolve => setTimeout(resolve, 100));
+    check('Proceed Level 3 enters its opening directly with no recap', game.mission.id === 'underground-signal' && game.state === 'cinematic' && !game.input.active && game.flow.sequence.beats[0].cue === 'rain');
+    game.flow.skipOpening(); game.flow.continueOpening();
+    check('Level 3 handoff is playable and preserves prior completions', game.state === 'playing' && game.saves.mission('silent-landing').completed && game.saves.mission('broken-district').completed);
+    game.finish(false);
+    check('defeat offers numbered retry and no Proceed', resultButton('next-mission').hidden && resultButton('replay-mission').textContent.includes('Retry Level 3'));
+    resultButton('replay-mission').click(); window.advanceFrames(1);
+    check('Retry Level 3 resets survival rather than advancing', game.state === 'playing' && game.mission.id === 'underground-signal' && game.player.health === 100);
+    game.flow.flags['kade-defeated'] = true; game.flow.commitRelayDecision('relay-copy-disable'); game.flow.completeUnderground();
+    check('last playable level preserves report and names unavailable Level 4', resultButton('next-mission').hidden && resultButton('replay-mission').textContent.includes('Replay Level 3') && !game.ui.root.querySelector('[data-result-unavailable]').hidden && game.ui.refs.resultCopy.textContent.includes('Relay:'));
+    const root = game.ui.root.querySelector('[data-screen="result"]');
+    check('result actions remain reachable at the viewport size', ['next-mission', 'replay-mission', 'menu'].map(resultButton).filter(button => !button.hidden).every(button => { const b = button.getBoundingClientRect(); return b.width > 40 && b.height > 35 && root.contains(button); }));
+    await game.startMission('silent-landing'); beginBriefing(); game.finish(true);
+    const install = game.installMission;
+    game.installMission = () => { throw new Error('Progression failure fixture'); };
+    try { await game.proceedMission(); } finally { game.installMission = install; }
+    check('failed next level returns safely to selection', game.state === 'missions' && !game.level && !game.player && game.ui.toastElement.textContent.includes('Progression failure fixture'));
+  } finally { game.saves.importJSON(saved); await game.startMission('silent-landing'); beginBriefing(); game.menu(); }
+  check('connected progression captures no errors', errors.length === 0); return results;
+};
+
 window.runFieldSuppliesIntegration = async () => {
   const results = [], check = (name, pass) => results.push({ name, pass: Boolean(pass) });
   const saved = game.saves.exportJSON();

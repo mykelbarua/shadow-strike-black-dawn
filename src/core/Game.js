@@ -7,7 +7,7 @@ import { SaveManager } from './SaveManager.js';
 import { MissionSelect } from '../ui/MissionSelect.js';
 import { MissionMap } from '../ui/MissionMap.js';
 import { MissionFlow } from '../world/MissionFlow.js';
-import { DIFFICULTIES } from '../data/missions.js';
+import { DIFFICULTIES, nextMission } from '../data/missions.js';
 import { traceWorld } from '../world/Collision.js';
 import { InputManager } from '../input/InputManager.js';
 import { TouchControls } from '../input/TouchControls.js';
@@ -45,6 +45,7 @@ export class Game {
     this.ui = new UIManager(root, {
       onStart: () => this.showMissions(), onResume: () => this.resume(),
       onRestart: () => this.start(), onMenu: () => this.showMissions(),
+      onReplay: () => this.replayMission(), onNextMission: () => this.proceedMission(),
       onPause: () => this.pause(), onSettings: patch => this.applySettings(patch),
       onBeginMission: action => this.mission.finishBriefing(action),
       onSkipSequence: () => this.flow?.skipOpening?.(),
@@ -115,10 +116,15 @@ export class Game {
     this.touch.element.querySelector('[data-action-id="gear"]').hidden = !this.flow.gear;
     this.touch.element.querySelector('[data-action-id="flashlight"]').hidden = !this.flow.light;
   }
-  async startMission(id, difficulty = 'normal') {
+  async startMission(id, difficulty = 'normal', { direct = false } = {}) {
     if (!(await this.mission.load(id, difficulty))) return;
     this.resetMission();
     const data = this.mission.definition;
+    if (direct) {
+      if (this.flow.beginOpening) this.flow.beginOpening(false);
+      else { this.enterMission(); this.ui.radio(`LEVEL ${data.number} / ${data.title.toUpperCase()}: ${data.briefing}`, 10); }
+      return;
+    }
     const recap = this.mission.hasRecap;
     const copy = recap ? `${data.briefing} ${data.recap}` : data.briefing;
     this.state = 'briefing'; this.input.active = false; this.input.reset(); this.input.unlock(); this.audio.setPaused(true);
@@ -177,11 +183,23 @@ export class Game {
     this.input.reset(); this.input.unlock(); this.audio.setPaused(true);
     if (this.player) this.player.model.group.visible = true; this.ui.setScreen('menu');
   }
+  replayMission() {
+    if (!['cleared', 'dead'].includes(this.state)) return;
+    this.start();
+  }
+  async proceedMission() {
+    if (this.state !== 'cleared') return;
+    const next = nextMission(this.mission.id);
+    if (!next) return;
+    // Loading changes state synchronously, so repeated clicks cannot queue a second transition.
+    await this.startMission(next.id, this.difficulty, { direct: true });
+  }
   finish(cleared) {
     this.state = cleared ? 'cleared' : 'dead'; this.input.active = false;
     this.input.reset(); this.input.unlock(); this.audio.setPaused(true);
     if (cleared) this.saves.complete(this.mission.id, this.elapsed, this.flow.evidence);
-    this.ui.setScreen(this.state, { kills: this.encounters.killCount, total: this.encounters.rosterSize, elapsed: this.elapsed, accuracy: this.weapons.accuracy });
+    this.ui.setScreen(this.state, { kills: this.encounters.killCount, total: this.encounters.rosterSize, elapsed: this.elapsed, accuracy: this.weapons.accuracy,
+      mission: this.mission.definition, next: cleared ? nextMission(this.mission.id) : null });
   }
   // Limited, cover-aware grenade blasts: radius damage against the player
   // only, scaled by distance and the mission difficulty.

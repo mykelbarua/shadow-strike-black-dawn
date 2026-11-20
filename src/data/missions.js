@@ -27,3 +27,7 @@ export const MISSIONS = Object.freeze([
     map: { areas: [{ name: 'C-9 stairs', x: 0, z: 24 }, { name: 'Platform Zero', x: 0, z: 2 }, { name: 'Train derailment', x: -6, z: -8 }, { name: 'Service access', x: 0, z: -26 }], routes: [[{ x: 0, z: 24 }, { x: 0, z: 8 }, { x: -6, z: -8 }, { x: 0, z: -26 }]] } },
 ]);
 export const missionById = id => MISSIONS.find(mission => mission.id === id);
+export const nextMission = id => {
+  const current = missionById(id);
+  return current ? MISSIONS.find(mission => mission.number === current.number + 1) || null : null;
+};
